@@ -7,186 +7,9 @@ declare(strict_types=1);
  * dan keterbacaan 12 tabel dasar di database db_posyandu.
  */
 
+require_once __DIR__ . '/test_helpers.php';
+
 $rootDir = dirname(__DIR__);
-$passed = 0;
-$failed = 0;
-$failures = [];
-
-function assertTrue(bool $condition, string $message): void
-{
-    if (!$condition) {
-        throw new RuntimeException($message);
-    }
-}
-
-function assertSame(mixed $expected, mixed $actual, string $message): void
-{
-    if ($expected !== $actual) {
-        $expStr = var_export($expected, true);
-        $actStr = var_export($actual, true);
-        throw new RuntimeException("{$message} (expected {$expStr}, got {$actStr})");
-    }
-}
-
-function assertContains(string $needle, string $haystack, string $message): void
-{
-    if (!str_contains($haystack, $needle)) {
-        throw new RuntimeException("{$message} (missing '{$needle}')");
-    }
-}
-
-function assertNoCss(string $html, string $context): void
-{
-    assertTrue(
-        stripos($html, '<style') === false,
-        "{$context}: tidak boleh mengandung tag <style>"
-    );
-    assertTrue(
-        preg_match('/\sstyle\s*=/i', $html) !== 1,
-        "{$context}: tidak boleh mengandung atribut inline style="
-    );
-    assertTrue(
-        preg_match('/<link[^>]+rel=["\']?stylesheet/i', $html) !== 1,
-        "{$context}: tidak boleh mengandung link stylesheet CSS"
-    );
-}
-
-function runTest(string $name, callable $fn): void
-{
-    global $passed, $failed, $failures;
-    try {
-        $fn();
-        $passed++;
-        echo "[PASS] {$name}\n";
-    } catch (Throwable $e) {
-        $failed++;
-        $failures[] = "{$name}: {$e->getMessage()}";
-        echo "[FAIL] {$name} -> {$e->getMessage()}\n";
-    }
-}
-
-/**
- * Jalankan request HTTP ke PHP built-in server lokal untuk uji integrasi end-to-end.
- *
- * @return array{status: int, headers: array<string, string>, setCookies: list<string>, body: string}
- */
-function httpRequest(
-    string $baseUrl,
-    string $path,
-    string $method = 'GET',
-    array $postData = [],
-    string $cookieHeader = ''
-): array {
-    $headers = [];
-    if ($cookieHeader !== '') {
-        $headers[] = "Cookie: {$cookieHeader}";
-    }
-
-    $content = '';
-    if ($method === 'POST') {
-        $content = http_build_query($postData);
-        $headers[] = 'Content-Type: application/x-www-form-urlencoded';
-        $headers[] = 'Content-Length: ' . strlen($content);
-    }
-
-    $context = stream_context_create([
-        'http' => [
-            'method' => $method,
-            'header' => implode("\r\n", $headers),
-            'content' => $content,
-            'follow_location' => 0,
-            'ignore_errors' => true,
-            'timeout' => 5,
-        ],
-    ]);
-
-    $body = @file_get_contents($baseUrl . $path, false, $context);
-    if ($body === false) {
-        throw new RuntimeException("Gagal melakukan HTTP {$method} ke {$baseUrl}{$path}");
-    }
-
-    $rawHeaders = $http_response_header ?? [];
-    $status = 0;
-    $parsedHeaders = [];
-    $setCookies = [];
-
-    foreach ($rawHeaders as $line) {
-        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
-            $status = (int) $m[1];
-            continue;
-        }
-        $parts = explode(':', $line, 2);
-        if (count($parts) === 2) {
-            $key = strtolower(trim($parts[0]));
-            $val = trim($parts[1]);
-            $parsedHeaders[$key] = $val;
-            if ($key === 'set-cookie') {
-                $cookiePair = explode(';', $val, 2)[0];
-                $setCookies[] = trim($cookiePair);
-            }
-        }
-    }
-
-    return [
-        'status' => $status,
-        'headers' => $parsedHeaders,
-        'setCookies' => $setCookies,
-        'body' => $body,
-    ];
-}
-
-function startBuiltInServer(string $docRoot): array
-{
-    $socket = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-    if ($socket === false) {
-        throw new RuntimeException("Tidak dapat membuka port lokal: {$errstr}");
-    }
-    $name = stream_socket_get_name($socket, false);
-    fclose($socket);
-    [, $port] = explode(':', $name);
-
-    $cmd = sprintf('php -S 127.0.0.1:%s -t %s', $port, escapeshellarg($docRoot));
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-    $proc = proc_open($cmd, $descriptors, $pipes, $docRoot);
-    if (!is_resource($proc)) {
-        throw new RuntimeException('Gagal menjalankan PHP built-in server');
-    }
-
-    $baseUrl = "http://127.0.0.1:{$port}";
-    $ready = false;
-    for ($i = 0; $i < 30; $i++) {
-        usleep(100_000);
-        $conn = @fsockopen('127.0.0.1', (int) $port, $e1, $e2, 0.2);
-        if (is_resource($conn)) {
-            fclose($conn);
-            $ready = true;
-            break;
-        }
-    }
-
-    if (!$ready) {
-        proc_terminate($proc);
-        proc_close($proc);
-        throw new RuntimeException('PHP built-in server timeout saat startup');
-    }
-
-    return ['proc' => $proc, 'pipes' => $pipes, 'baseUrl' => $baseUrl];
-}
-
-function stopBuiltInServer(array $server): void
-{
-    foreach ($server['pipes'] as $pipe) {
-        if (is_resource($pipe)) {
-            fclose($pipe);
-        }
-    }
-    proc_terminate($server['proc']);
-    proc_close($server['proc']);
-}
 
 // ---------------------------------------------------------------------------
 // 1. Keberadaan File Fondasi
@@ -340,19 +163,15 @@ try {
     runTest('POST /index.php menolak role tidak valid dan menolak request tanpa CSRF valid', function () use ($baseUrl): void {
         $getRes = httpRequest($baseUrl, '/index.php');
         $cookie = $getRes['setCookies'][0] ?? '';
-
-        preg_match('/name="csrf_token"\s+value="([^"]+)"/', $getRes['body'], $m);
-        $csrf = $m[1] ?? '';
+        $csrf = extractCsrfToken($getRes['body']);
         assertTrue($csrf !== '', 'CSRF token harus ter-render pada form');
 
-        // Role ilegal dengan CSRF valid -> harus ditolak (400)
         $badRole = httpRequest($baseUrl, '/index.php', 'POST', [
             'role' => 'hacker',
             'csrf_token' => $csrf,
         ], $cookie);
         assertSame(400, $badRole['status'], 'Role ilegal harus ditolak dengan HTTP 400');
 
-        // Role valid dengan CSRF salah -> harus ditolak (403)
         $badCsrf = httpRequest($baseUrl, '/index.php', 'POST', [
             'role' => 'admin',
             'csrf_token' => 'token-palsu',
@@ -361,23 +180,8 @@ try {
     });
 
     runTest('Login role valid membuat sesi aktif, auth_check mencetak 6 link menu polos tanpa CSS, dan logout menghapus sesi', function () use ($baseUrl): void {
-        $getRes = httpRequest($baseUrl, '/index.php');
-        $cookie = $getRes['setCookies'][0] ?? '';
-        preg_match('/name="csrf_token"\s+value="([^"]+)"/', $getRes['body'], $m);
-        $csrf = $m[1] ?? '';
+        $cookie = loginAndGetSessionCookie($baseUrl, 'kader');
 
-        $loginRes = httpRequest($baseUrl, '/index.php', 'POST', [
-            'role' => 'kader',
-            'csrf_token' => $csrf,
-        ], $cookie);
-
-        // Bisa 200 (jika dashboard.php belum ada) atau 302 -> dashboard.php
-        assertTrue(in_array($loginRes['status'], [200, 302], true), 'Login valid harus sukses (200 atau 302)');
-        if (!empty($loginRes['setCookies'])) {
-            $cookie = $loginRes['setCookies'][0];
-        }
-
-        // Akses auth_check.php dengan sesi aktif -> 200 dan tampil 6 link menu
         $navRes = httpRequest($baseUrl, '/includes/auth_check.php', 'GET', [], $cookie);
         assertSame(200, $navRes['status'], 'auth_check.php dengan sesi valid harus mengembalikan HTTP 200');
         assertNoCss($navRes['body'], 'includes/auth_check.php');
@@ -387,12 +191,10 @@ try {
         }
         assertContains('kader', strtolower($navRes['body']), 'Menu navigasi harus menampilkan informasi role aktif');
 
-        // Logout -> redirect ke index.php dan sesi terhapus
         $logoutRes = httpRequest($baseUrl, '/logout.php', 'GET', [], $cookie);
         assertSame(302, $logoutRes['status'], 'logout.php harus redirect 302');
         assertContains('index.php', $logoutRes['headers']['location'] ?? '', 'logout.php harus redirect ke index.php');
 
-        // Setelah logout, auth_check.php harus kembali menolak (redirect 302 ke index.php)
         $afterLogout = httpRequest($baseUrl, '/includes/auth_check.php', 'GET', [], $cookie);
         assertSame(302, $afterLogout['status'], 'Setelah logout, sesi tidak boleh lagi terautentikasi');
     });
