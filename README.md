@@ -29,7 +29,7 @@ Repositori ini berisi kode sumber aplikasi web **Dashboard Posyandu Terintegrasi
 
 ## Struktur Direktori
 
-```text
+```
 posyandu-advancedb/
 ├── config/
 │   └── credentials.example.php   # Template konfigurasi koneksi PDO
@@ -49,9 +49,10 @@ posyandu-advancedb/
 ├── arsip.php                     # Rekap harian & pengarsipan data lama (> 30 hari)
 ├── logout.php                    # Penghancur sesi pengguna
 ├── .gitignore                    # Pengecualian file konfigurasi lokal
-└── README.md                     # Dokumentasi repositori
+└── README.md                     # Dokumentasi repositori 
+```
 
-Panduan Instalasi Lokal (XAMPP)Clone Repositori
+## Panduan Instalasi Lokal (XAMPP)Clone Repositori
 Masuk ke direktori htdocs XAMPP Anda, lalu jalankan:Bashgit clone [https://github.com/Azeroadrn/posyandu-advancedb.git](https://github.com/Azeroadrn/posyandu-advancedb.git)
 cd posyandu-advancedb
 Persiapan Database (db_posyandu)Buka XAMPP Control Panel, aktifkan modul Apache dan MySQL[cite: 3].Akses http://localhost/phpmyadmin, buat database baru bernama db_posyandu[cite: 3].Pilih database db_posyandu, buka tab Import, lalu impor file sql/db_posyandu.sql[cite: 3].Konfigurasi Koneksi PHP
