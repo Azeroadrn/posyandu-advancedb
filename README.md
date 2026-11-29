@@ -1,4 +1,4 @@
-# 🏥 Pengembangan Basis Data dan Aplikasi Dashboard Posyandu Terintegrasi dengan Optimasi Query, Transaksi, dan Otomatisasi Arsip
+# Pengembangan Basis Data dan Aplikasi Dashboard Posyandu Terintegrasi dengan Optimasi Query, Transaksi, dan Otomatisasi Arsip
 
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
 [![Database](https://img.shields.io/badge/MariaDB-10.4%2B-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org/)
@@ -8,7 +8,7 @@ Repositori ini berisi kode sumber aplikasi web **Dashboard Posyandu Terintegrasi
 
 ---
 
-## 🎯 Arsitektur & Fitur Utama Basis Data
+## Arsitektur & Fitur Utama Basis Data
 
 1. **Skema Relasional Ternormalisasi (3NF):**
    Terdiri dari **11 tabel operasional** (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`) serta **1 tabel standar referensi antropometri WHO (`who_lms`)**[cite: 4].
@@ -54,7 +54,7 @@ posyandu-advancedb/
 
 ---
 
-## 🛠️ Panduan Instalasi Lokal (XAMPP)
+## Panduan Instalasi Lokal (XAMPP)
 
 1. **Clone Repositori**
    Masuk ke direktori `htdocs` XAMPP Anda, lalu jalankan:
@@ -83,7 +83,7 @@ posyandu-advancedb/
 
 ---
 
-## 🔐 Akun Simulasi Pengujian (Multi-Role)
+## Akun Simulasi Pengujian (Multi-Role)
 
 | Peran Operasional | Role Sesi | Hak Akses Utama |
 | :--- | :--- | :--- |
@@ -93,7 +93,7 @@ posyandu-advancedb/
 
 ---
 
-## 👥 Tim Pengembang (Kelompok 7 — Kelas A)
+## Tim Pengembang (Kelompok 7 — Kelas A)
 
 Disusun untuk memenuhi tugas akhir mata kuliah **Basis Data Lanjut** (Dosen Pengampu: *Nindy Irzavika, S.Si., M.T.*), Program Studi S1 Sains Data, Fakultas Ilmu Komputer, **UPN "Veteran" Jakarta**:
 
