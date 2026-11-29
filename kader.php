@@ -45,7 +45,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (PDOException $e) {
                 $driverCode = (int) ($e->errorInfo[1] ?? 0);
                 $sqlState = (string) $e->getCode();
-                if ($driverCode === 1451 || $sqlState === '23000') {
+                if ($driverCode === 1644 || $sqlState === '45000') {
+                    http_response_code(400);
+                    $errorMessage = 'Gagal menghapus kader karena ditolak Trigger cegah_hapus_kader '
+                        . '(relasi foreign key pada tabel penugasan_kader). Detail: '
+                        . $e->getMessage();
+                } elseif ($driverCode === 1451 || $sqlState === '23000') {
                     http_response_code(400);
                     $errorMessage = 'Gagal menghapus kader karena masih terikat foreign key constraint '
                         . '(pada tabel penugasan_kader atau pemeriksaan_balita). Detail: '

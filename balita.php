@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 /**
  * Modul Master Data Balita (HTML Polos Standar Tanpa CSS).
- * - Menampilkan daftar balita (JOIN warga untuk nama_ibu + TIMESTAMPDIFF umur bulan).
- * - Menyediakan form tambah balita dengan validasi berat_lahir (0.5 - 6.5 kg),
+ * - Menampilkan daftar balita (JOIN warga + stored function hitungumur_bulan & hitung_jumlah_imunisasi).
+ * - Menyediakan form tambah balita dengan validasi berat_lahir (1.00 - 6.00 kg, selaras trigger validasi_berat_lahir),
  *   prepared statement, dan penanganan try-catch PDOException.
  */
 
@@ -62,6 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif ($driverCode === 1452) {
                     http_response_code(400);
                     $errors[] = 'Gagal menyimpan data balita: NIK Ibu tidak ditemukan pada tabel warga. Detail: ' . $e->getMessage();
+                } elseif ($driverCode === 1644 || (string) $e->getCode() === '45000') {
+                    http_response_code(400);
+                    $errors[] = 'Gagal menyimpan data balita (ditolak Trigger validasi_berat_lahir): ' . $e->getMessage();
                 } else {
                     http_response_code(400);
                     $errors[] = 'Gagal menyimpan data balita (PDOException): ' . $e->getMessage();
@@ -144,8 +147,8 @@ $csrfToken = getCsrfToken();
             </select>
         </p>
         <p>
-            <label for="berat_lahir">Berat Lahir (0.5 - 6.5 kg):</label><br>
-            <input type="number" name="berat_lahir" id="berat_lahir" step="0.01" min="0.5" max="6.5" required value="<?= escapeHtml($oldInput['berat_lahir']) ?>">
+            <label for="berat_lahir">Berat Lahir (1.00 - 6.00 kg):</label><br>
+            <input type="number" name="berat_lahir" id="berat_lahir" step="0.01" min="1.00" max="6.00" required value="<?= escapeHtml($oldInput['berat_lahir']) ?>">
         </p>
         <p>
             <label for="panjang_lahir">Panjang Lahir (cm):</label><br>
@@ -171,12 +174,13 @@ $csrfToken = getCsrfToken();
                 <th>JK</th>
                 <th>Berat Lahir (kg)</th>
                 <th>Panjang Lahir (cm)</th>
+                <th>Jumlah Imunisasi</th>
             </tr>
         </thead>
         <tbody>
 <?php if ($balitaList === []): ?>
             <tr>
-                <td colspan="9">Belum ada data balita.</td>
+                <td colspan="10">Belum ada data balita.</td>
             </tr>
 <?php else: ?>
 <?php foreach ($balitaList as $balita): ?>
@@ -190,6 +194,7 @@ $csrfToken = getCsrfToken();
                 <td><?= escapeHtml((string) ($balita['jk'] ?? '')) ?></td>
                 <td><?= escapeHtml((string) ($balita['berat_lahir'] ?? '-')) ?></td>
                 <td><?= escapeHtml((string) ($balita['panjang_lahir'] ?? '-')) ?></td>
+                <td><?= escapeHtml((string) ($balita['jumlah_imunisasi'] ?? '0')) ?></td>
             </tr>
 <?php endforeach; ?>
 <?php endif; ?>

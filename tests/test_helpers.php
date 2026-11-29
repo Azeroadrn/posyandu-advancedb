@@ -137,11 +137,12 @@ function startBuiltInServer(string $docRoot): array
     fclose($socket);
     [, $port] = explode(':', $name);
 
-    $cmd = sprintf('php -S 127.0.0.1:%s -t %s', $port, escapeshellarg($docRoot));
+    $cmd = sprintf('%s -S 127.0.0.1:%s -t %s', escapeshellarg(PHP_BINARY), $port, escapeshellarg($docRoot));
+    $nullTarget = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
     $descriptors = [
         0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
+        1 => ['file', $nullTarget, 'w'],
+        2 => ['file', $nullTarget, 'w'],
     ];
     $proc = proc_open($cmd, $descriptors, $pipes, $docRoot);
     if (!is_resource($proc)) {

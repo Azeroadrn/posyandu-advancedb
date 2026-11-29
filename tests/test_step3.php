@@ -225,6 +225,41 @@ try {
         foreach ($arsipList as $row) {
             assertTrue((int) ($row['usia_hari'] ?? 0) > 30, 'Setiap kandidat arsip wajib berusia > 30 hari dari CURDATE()');
         }
+
+        $rekapLog = fetchRekapHarianLog($pdo);
+        assertTrue(count($rekapLog) >= 1, 'Tabel rekap_harian harus memuat minimal 1 log awal');
+
+        $imunRecap = fetchMonthlyImmunizationRecap($pdo, '2026-08', 1);
+        assertTrue(count($imunRecap) >= 1, 'sp_rekap_imunisasi_bulanan harus mengembalikan data imunisasi Posyandu 1 bulan 2026-08');
+    });
+
+    runTest('Stored Procedure sp_catat_layanan_posyandu mengurangi stok tepat 1 unit (tanpa pengurangan ganda)', function () use ($pdo, $testBatchOkId, $testBatchOkCode): void {
+        $spBalitaId = 99704;
+        $validNik = (string) $pdo->query('SELECT nik_ibu FROM warga LIMIT 1')->fetchColumn();
+        $pdo->prepare('DELETE FROM imunisasi WHERE id_balita = ?')->execute([$spBalitaId]);
+        $pdo->prepare('DELETE FROM pemeriksaan_balita WHERE id_balita = ?')->execute([$spBalitaId]);
+        $pdo->prepare('DELETE FROM balita WHERE id_balita = ?')->execute([$spBalitaId]);
+
+        try {
+            $pdo->prepare('INSERT INTO balita (id_balita, nik_ibu, nama_balita, tgl_lahir, jk, berat_lahir, panjang_lahir) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$spBalitaId, $validNik, 'Balita Uji SP', '2026-05-15', 'P', '3.10', '49.0']);
+
+            $stokSebelum = (int) $pdo->query("SELECT jumlah_sisa FROM stok_batch WHERE id_stok_batch = {$testBatchOkId}")->fetchColumn();
+
+            $stmtSp = $pdo->prepare('CALL sp_catat_layanan_posyandu(?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmtSp->execute([$spBalitaId, 1, 1, '7.80', '66.0', '42.0', 2, 1, $testBatchOkCode]);
+            $stmtSp->closeCursor();
+
+            $stokSesudah = (int) $pdo->query("SELECT jumlah_sisa FROM stok_batch WHERE id_stok_batch = {$testBatchOkId}")->fetchColumn();
+            assertSame($stokSebelum - 1, $stokSesudah, 'sp_catat_layanan_posyandu + trigger hanya boleh mengurangi stok 1 unit');
+
+            // Kembalikan stok batch uji ke angka semula agar test berikutnya konsisten
+            $pdo->prepare('UPDATE stok_batch SET jumlah_sisa = ? WHERE id_stok_batch = ?')->execute([$stokSebelum, $testBatchOkId]);
+        } finally {
+            $pdo->prepare('DELETE FROM imunisasi WHERE id_balita = ?')->execute([$spBalitaId]);
+            $pdo->prepare('DELETE FROM pemeriksaan_balita WHERE id_balita = ?')->execute([$spBalitaId]);
+            $pdo->prepare('DELETE FROM balita WHERE id_balita = ?')->execute([$spBalitaId]);
+        }
     });
 
     // -----------------------------------------------------------------------

@@ -17,7 +17,7 @@ function fetchMonthlyTransactionReport(PDO $pdo): array
 }
 
 /**
- * Mengambil total sisa stok per posyandu dari JOIN tabel posyandu dan stok_batch.
+ * Mengambil total sisa stok per posyandu menggunakan stored function total_stok_posyandu().
  *
  * @return list<array<string, mixed>>
  */
@@ -27,10 +27,8 @@ function fetchStockSummaryPerPosyandu(PDO $pdo): array
         SELECT p.id_posyandu,
                p.nama_posyandu,
                p.kelurahan,
-               COALESCE(SUM(sb.jumlah_sisa), 0) AS total_sisa_stok
+               total_stok_posyandu(p.id_posyandu) AS total_sisa_stok
         FROM posyandu p
-        LEFT JOIN stok_batch sb ON p.id_posyandu = sb.id_posyandu
-        GROUP BY p.id_posyandu, p.nama_posyandu, p.kelurahan
         ORDER BY p.id_posyandu ASC
     ';
     $stmt = $pdo->query($sql);
@@ -38,7 +36,8 @@ function fetchStockSummaryPerPosyandu(PDO $pdo): array
 }
 
 /**
- * Mengambil daftar balita beserta nama_ibu (JOIN warga) dan umur bulan (TIMESTAMPDIFF).
+ * Mengambil daftar balita beserta nama_ibu (JOIN warga), umur bulan (hitungumur_bulan),
+ * dan riwayat jumlah imunisasi (hitung_jumlah_imunisasi).
  *
  * @return list<array<string, mixed>>
  */
@@ -50,7 +49,8 @@ function fetchBalitaWithMotherAndAge(PDO $pdo): array
                w.nama_ibu,
                b.nama_balita,
                b.tgl_lahir,
-               TIMESTAMPDIFF(MONTH, b.tgl_lahir, CURDATE()) AS umur_bulan,
+               hitungumur_bulan(b.id_balita) AS umur_bulan,
+               hitung_jumlah_imunisasi(b.id_balita) AS jumlah_imunisasi,
                b.jk,
                b.berat_lahir,
                b.panjang_lahir
@@ -74,7 +74,8 @@ function fetchWargaOptions(PDO $pdo): array
 }
 
 /**
- * Memvalidasi input form tambah balita termasuk rentang berat_lahir (0.5 - 6.5 kg).
+ * Memvalidasi input form tambah balita termasuk rentang berat_lahir (1.00 - 6.00 kg,
+ * selaras dengan trigger BEFORE INSERT `validasi_berat_lahir`).
  *
  * @param array<string, mixed> $input
  * @return array{valid: bool, errors: list<string>, data: array<string, mixed>}
@@ -116,11 +117,11 @@ function validateBalitaInput(array $input): array
     $rawBerat = trim((string) ($input['berat_lahir'] ?? ''));
     $beratLahir = null;
     if ($rawBerat === '' || !is_numeric($rawBerat)) {
-        $errors[] = 'Berat lahir wajib berupa angka antara 0.5 sampai 6.5 kg.';
+        $errors[] = 'Berat lahir wajib berupa angka antara 1.00 sampai 6.00 kg.';
     } else {
         $beratFloat = (float) $rawBerat;
-        if ($beratFloat < 0.5 || $beratFloat > 6.5) {
-            $errors[] = 'Berat lahir harus berada dalam rentang 0.5 - 6.5 kg.';
+        if ($beratFloat < 1.00 || $beratFloat > 6.00) {
+            $errors[] = 'Berat lahir harus berada dalam rentang 1.00 - 6.00 kg.';
         } else {
             $beratLahir = number_format($beratFloat, 2, '.', '');
         }

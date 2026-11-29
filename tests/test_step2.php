@@ -56,12 +56,12 @@ runTest('Query view_laporan_transaksi_bulanan dan total sisa stok per posyandu m
         assertTrue(array_key_exists('total_sisa_stok', $row), 'Kolom total_sisa_stok harus ada');
         $byName[$row['nama_posyandu']] = (int) $row['total_sisa_stok'];
     }
-    assertSame(294, $byName['Posyandu Melati'] ?? null, 'Total sisa stok Posyandu Melati harus 294');
+    assertSame(291, $byName['Posyandu Melati'] ?? null, 'Total sisa stok Posyandu Melati harus 291');
     assertSame(114, $byName['Posyandu Mawar'] ?? null, 'Total sisa stok Posyandu Mawar harus 114');
     assertSame(68, $byName['Posyandu Anggrek'] ?? null, 'Total sisa stok Posyandu Anggrek harus 68');
 });
 
-runTest('Query daftar balita mengembalikan nama_ibu (JOIN warga) dan umur_bulan (TIMESTAMPDIFF)', function () use ($rootDir, $pdo): void {
+runTest('Query daftar balita mengembalikan nama_ibu (JOIN warga), umur_bulan (hitungumur_bulan), dan jumlah_imunisasi', function () use ($rootDir, $pdo): void {
     $helperPath = $rootDir . '/includes/master_data.php';
     assertTrue(is_file($helperPath), 'includes/master_data.php belum ada');
     require_once $helperPath;
@@ -69,13 +69,14 @@ runTest('Query daftar balita mengembalikan nama_ibu (JOIN warga) dan umur_bulan 
     $balitaList = fetchBalitaWithMotherAndAge($pdo);
     assertTrue(count($balitaList) >= 10, 'Daftar balita harus memuat minimal 10 data awal');
     $first = $balitaList[0];
-    foreach (['id_balita', 'nik_ibu', 'nama_ibu', 'nama_balita', 'tgl_lahir', 'umur_bulan', 'jk', 'berat_lahir', 'panjang_lahir'] as $col) {
+    foreach (['id_balita', 'nik_ibu', 'nama_ibu', 'nama_balita', 'tgl_lahir', 'umur_bulan', 'jumlah_imunisasi', 'jk', 'berat_lahir', 'panjang_lahir'] as $col) {
         assertTrue(array_key_exists($col, $first), "Kolom '{$col}' harus ada pada query daftar balita");
     }
     assertTrue(is_numeric($first['umur_bulan']) && (int) $first['umur_bulan'] >= 0, 'umur_bulan harus berupa angka non-negatif');
+    assertTrue(is_numeric($first['jumlah_imunisasi']) && (int) $first['jumlah_imunisasi'] >= 0, 'jumlah_imunisasi harus berupa angka non-negatif');
 });
 
-runTest('Validasi berat_lahir (0.5 - 6.5 kg) menerima batas valid dan menolak nilai di luar rentang', function () use ($rootDir, $pdo): void {
+runTest('Validasi berat_lahir (1.00 - 6.00 kg) dan Trigger validasi_berat_lahir menolak nilai di luar rentang', function () use ($rootDir, $pdo): void {
     $helperPath = $rootDir . '/includes/master_data.php';
     assertTrue(is_file($helperPath), 'includes/master_data.php belum ada');
     require_once $helperPath;
@@ -91,20 +92,32 @@ runTest('Validasi berat_lahir (0.5 - 6.5 kg) menerima batas valid dan menolak ni
         'panjang_lahir' => '49.5',
     ];
 
-    $low = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '0.49']));
-    assertSame(false, $low['valid'], 'berat_lahir 0.49 kg harus ditolak');
+    $low = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '0.99']));
+    assertSame(false, $low['valid'], 'berat_lahir 0.99 kg harus ditolak');
 
-    $high = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '6.51']));
-    assertSame(false, $high['valid'], 'berat_lahir 6.51 kg harus ditolak');
+    $high = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '6.01']));
+    assertSame(false, $high['valid'], 'berat_lahir 6.01 kg harus ditolak');
 
-    $minEdge = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '0.5']));
-    assertSame(true, $minEdge['valid'], 'berat_lahir 0.5 kg harus diterima');
+    $minEdge = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '1.00']));
+    assertSame(true, $minEdge['valid'], 'berat_lahir 1.00 kg harus diterima');
 
-    $maxEdge = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '6.5']));
-    assertSame(true, $maxEdge['valid'], 'berat_lahir 6.5 kg harus diterima');
+    $maxEdge = validateBalitaInput(array_merge($baseInput, ['berat_lahir' => '6.00']));
+    assertSame(true, $maxEdge['valid'], 'berat_lahir 6.00 kg harus diterima');
+
+    // Verifikasi langsung trigger validasi_berat_lahir di database
+    $caughtTrigger = false;
+    try {
+        $pdo->prepare('INSERT INTO balita (id_balita, nik_ibu, nama_balita, tgl_lahir, jk, berat_lahir, panjang_lahir) VALUES (99992, ?, ?, ?, ?, ?, ?)')
+            ->execute([$validNik, 'Uji Trigger Berat', '2026-05-01', 'L', 0.80, 48.0]);
+    } catch (PDOException $e) {
+        $caughtTrigger = (string) $e->getCode() === '45000';
+    } finally {
+        $pdo->exec('DELETE FROM balita WHERE id_balita = 99992');
+    }
+    assertTrue($caughtTrigger, 'Trigger validasi_berat_lahir wajib menolak berat_lahir < 1.00 kg dengan SQLSTATE 45000');
 });
 
-runTest('Query daftar kader dan penghapusan kader terikat melempar PDOException foreign key constraint', function () use ($rootDir, $pdo): void {
+runTest('Query daftar kader dan penghapusan kader terikat melempar PDOException (Trigger cegah_hapus_kader / FK)', function () use ($rootDir, $pdo): void {
     $helperPath = $rootDir . '/includes/master_data.php';
     assertTrue(is_file($helperPath), 'includes/master_data.php belum ada');
     require_once $helperPath;
@@ -112,14 +125,15 @@ runTest('Query daftar kader dan penghapusan kader terikat melempar PDOException 
     $kaders = fetchAllKader($pdo);
     assertTrue(count($kaders) >= 10, 'Daftar kader harus memuat minimal 10 data awal');
 
-    $caughtFkError = false;
+    $caughtConstraintError = false;
     try {
         deleteKaderById($pdo, 1);
     } catch (PDOException $e) {
-        $caughtFkError = str_contains(strtolower($e->getMessage()), 'foreign key constraint')
-            || (string) $e->getCode() === '23000';
+        $code = (string) $e->getCode();
+        $caughtConstraintError = in_array($code, ['45000', '23000'], true)
+            || str_contains(strtolower($e->getMessage()), 'penugasan');
     }
-    assertTrue($caughtFkError, 'Menghapus kader yang masih terikat harus memicu PDOException foreign key constraint');
+    assertTrue($caughtConstraintError, 'Menghapus kader yang masih memiliki penugasan harus memicu PDOException dari trigger/FK');
 });
 
 // ---------------------------------------------------------------------------
@@ -149,7 +163,7 @@ try {
         assertNoCss($res['body'], 'dashboard.php');
         assertContains('admin', strtolower($res['body']), 'dashboard.php harus menampilkan role aktif');
         assertContains('Posyandu Melati', $res['body'], 'dashboard.php harus memuat nama posyandu');
-        assertContains('294', $res['body'], 'dashboard.php harus menampilkan total sisa stok 294 untuk Posyandu Melati');
+        assertContains('291', $res['body'], 'dashboard.php harus menampilkan total sisa stok 291 untuk Posyandu Melati');
         assertContains('href="balita.php"', $res['body'], 'dashboard.php harus memuat navigasi dari auth_check.php');
     });
 
@@ -176,8 +190,8 @@ try {
             'berat_lahir' => '8.00',
             'panjang_lahir' => '48.0',
         ], $cookie);
-        assertSame(400, $invalidWeightRes['status'], 'Input berat_lahir > 6.5 kg harus mengembalikan HTTP 400');
-        assertContains('0.5', $invalidWeightRes['body'], 'Pesan validasi berat_lahir harus tampil');
+        assertSame(400, $invalidWeightRes['status'], 'Input berat_lahir > 6.00 kg harus mengembalikan HTTP 400');
+        assertContains('1.00', $invalidWeightRes['body'], 'Pesan validasi berat_lahir 1.00 - 6.00 kg harus tampil');
 
         $validRes = httpRequest($baseUrl, '/balita.php', 'POST', [
             'csrf_token' => $csrf,

@@ -315,7 +315,8 @@ function processAtomicServiceVisit(PDO $pdo, array $data): array
         }
         $stmtPeriksa->execute();
 
-        // b. Jika imunisasi dipilih: cek stok_batch > 0 (FOR UPDATE), kurangi stok, dan INSERT ke imunisasi
+        // b. Jika imunisasi dipilih: cek stok_batch > 0 (FOR UPDATE) dan INSERT ke imunisasi
+        //    (pengurangan jumlah_sisa 1 unit dieksekusi otomatis oleh trigger AFTER INSERT `krgi_stok_imunisasi`)
         $nextIdImunisasi = null;
         $usedBatch = null;
 
@@ -335,18 +336,6 @@ function processAtomicServiceVisit(PDO $pdo, array $data): array
 
             $batchRow = $stmtBatch->fetch(PDO::FETCH_ASSOC);
             if ($batchRow === false || (int) $batchRow['jumlah_sisa'] <= 0) {
-                throw new RuntimeException('Stok batch vaksin habis!');
-            }
-
-            $stmtDec = $pdo->prepare('
-                UPDATE stok_batch
-                SET jumlah_sisa = jumlah_sisa - 1
-                WHERE id_stok_batch = :id_stok_batch AND jumlah_sisa > 0
-            ');
-            $stmtDec->bindValue(':id_stok_batch', (int) $batchRow['id_stok_batch'], PDO::PARAM_INT);
-            $stmtDec->execute();
-
-            if ($stmtDec->rowCount() !== 1) {
                 throw new RuntimeException('Stok batch vaksin habis!');
             }
 
@@ -457,4 +446,64 @@ function fetchArchiveCandidates(PDO $pdo): array
     ';
 
     return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Mengambil log rekapitulasi terjadwal dari tabel rekap_harian (diisi oleh Event `rekap_harian`).
+ *
+ * @return list<array<string, mixed>>
+ */
+function fetchRekapHarianLog(PDO $pdo): array
+{
+    $sql = '
+        SELECT tanggal, total_pemeriksaan, total_imunisasi
+        FROM rekap_harian
+        ORDER BY tanggal DESC
+    ';
+    return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Mengambil daftar riwayat pemeriksaan yang telah dipindahkan ke tabel arsip_pemeriksaan_balita
+ * oleh Event `arsip_dataold`.
+ *
+ * @return list<array<string, mixed>>
+ */
+function fetchArchivedPemeriksaan(PDO $pdo): array
+{
+    $sql = '
+        SELECT apb.id_pemeriksaan,
+               apb.tgl_periksa,
+               b.id_balita,
+               b.nama_balita,
+               p.nama_posyandu,
+               k.nama_kader,
+               apb.bb,
+               apb.tb,
+               apb.lk
+        FROM arsip_pemeriksaan_balita apb
+        LEFT JOIN balita b ON apb.id_balita = b.id_balita
+        LEFT JOIN posyandu p ON apb.id_posyandu = p.id_posyandu
+        LEFT JOIN kader k ON apb.id_kader = k.id_kader
+        ORDER BY apb.tgl_periksa DESC, apb.id_pemeriksaan DESC
+    ';
+    return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Memanggil Stored Procedure sp_rekap_imunisasi_bulanan(p_bulan, p_id_posyandu).
+ *
+ * @return list<array<string, mixed>>
+ */
+function fetchMonthlyImmunizationRecap(PDO $pdo, string $bulan, int $idPosyandu): array
+{
+    $stmt = $pdo->prepare('CALL sp_rekap_imunisasi_bulanan(:bulan, :id_posyandu)');
+    $stmt->bindValue(':bulan', $bulan, PDO::PARAM_STR);
+    $stmt->bindValue(':id_posyandu', $idPosyandu, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+
+    return $rows;
 }

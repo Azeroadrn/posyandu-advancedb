@@ -96,9 +96,9 @@ runTest('getDbConnection menolak role tidak valid dengan InvalidArgumentExceptio
 });
 
 // ---------------------------------------------------------------------------
-// 4. Verifikasi 12 Tabel db_posyandu Terbaca
+// 4. Verifikasi 14 Tabel, View, Procedure, Function, Trigger, & Event db_posyandu
 // ---------------------------------------------------------------------------
-runTest('12 tabel dasar db_posyandu terbaca dan dapat di-query melalui PDO', function () use ($rootDir): void {
+runTest('14 tabel dasar db_posyandu beserta routines, triggers, views, dan events tersedia', function () use ($rootDir): void {
     require_once $rootDir . '/config/database.php';
     $pdo = getDbConnection('admin');
 
@@ -106,9 +106,10 @@ runTest('12 tabel dasar db_posyandu terbaca dan dapat di-query melalui PDO', fun
         ->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
         ->fetchAll(PDO::FETCH_COLUMN);
 
-    assertSame(12, count($baseTables), 'Jumlah base table di db_posyandu harus tepat 12');
+    assertSame(14, count($baseTables), 'Jumlah base table di db_posyandu harus tepat 14');
 
     $expectedTables = [
+        'arsip_pemeriksaan_balita',
         'balita',
         'barang',
         'imunisasi',
@@ -118,6 +119,7 @@ runTest('12 tabel dasar db_posyandu terbaca dan dapat di-query melalui PDO', fun
         'pemeriksaan_balita',
         'penugasan_kader',
         'posyandu',
+        'rekap_harian',
         'stok_batch',
         'warga',
         'who_lms',
@@ -125,12 +127,28 @@ runTest('12 tabel dasar db_posyandu terbaca dan dapat di-query melalui PDO', fun
 
     sort($baseTables);
     sort($expectedTables);
-    assertSame($expectedTables, $baseTables, 'Daftar 12 tabel db_posyandu harus sesuai skema');
+    assertSame($expectedTables, $baseTables, 'Daftar 14 tabel db_posyandu harus sesuai skema');
 
     foreach ($baseTables as $table) {
         $count = $pdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
         assertTrue(is_numeric($count), "Tabel `{$table}` harus dapat dibaca dengan SELECT COUNT(*)");
     }
+
+    $views = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'VIEW'")->fetchAll(PDO::FETCH_COLUMN);
+    sort($views);
+    assertSame(['laporan_transaksi_bulanan', 'view_laporan_transaksi_bulanan'], $views, 'Kedua view laporan bulanan harus tersedia');
+
+    $procedures = $pdo->query("SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'db_posyandu' AND ROUTINE_TYPE = 'PROCEDURE'")->fetchAll(PDO::FETCH_COLUMN);
+    sort($procedures);
+    assertSame(['sp_catat_layanan_posyandu', 'sp_cek_status_gizi', 'sp_rekap_imunisasi_bulanan'], $procedures, '3 stored procedure wajib tersedia');
+
+    $functions = $pdo->query("SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'db_posyandu' AND ROUTINE_TYPE = 'FUNCTION'")->fetchAll(PDO::FETCH_COLUMN);
+    sort($functions);
+    assertSame(['hitung_jumlah_imunisasi', 'hitungumur_bulan', 'total_stok_posyandu'], $functions, '3 stored function wajib tersedia');
+
+    $triggers = $pdo->query("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'db_posyandu'")->fetchAll(PDO::FETCH_COLUMN);
+    sort($triggers);
+    assertSame(['cegah_hapus_kader', 'krgi_stok_imunisasi', 'validasi_berat_lahir'], $triggers, '3 trigger wajib tersedia');
 });
 
 // ---------------------------------------------------------------------------

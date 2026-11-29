@@ -12,11 +12,15 @@ Proyek ini disusun sebagai **Tugas Akhir (UAS) Mata Kuliah Basis Data Lanjut** â
 
 ## Fitur Utama & Konsep Basis Data Lanjut
 
-1. **Skema Relasional Ternormalisasi (3NF):** Menggunakan 11 tabel operasional (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`) dan 1 tabel standar antropometri WHO (`who_lms`).
-2. **Transaksi Atomik (ACID):** Pencatatan pemeriksaan fisik dan imunisasi dieksekusi dalam blok transaksi (`BEGIN ... COMMIT / ROLLBACK`). Jika sisa kuota pada `stok_batch` habis (`0`) atau melanggar *constraint*, transaksi otomatis dibatalkan (*rollback*).
-3. **Evaluasi Status Gizi (Z-Score WHO):** Menghitung skor Z-Score **BB/U** balita secara dinamis berdasarkan parameter `median` dan `sd` pada tabel referensi `who_lms`.
-4. **Analitik & Pelaporan:** Menggunakan `view_laporan_transaksi_bulanan` untuk ringkasan kunjungan serta perhitungan umur balita otomatis.
-5. **Simulasi Multi-Role (RBAC):** Pemisahan hak akses sesi antara **Admin**, **Kader Posyandu**, dan **Viewer Kelurahan**.
+1. **Skema Relasional Ternormalisasi (3NF):** Menggunakan 14 tabel basis data yang terdiri dari 11 tabel operasional (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`), 1 tabel standar antropometri WHO (`who_lms`), serta 2 tabel otomasi rekap & arsip (`rekap_harian`, `arsip_pemeriksaan_balita`).
+2. **Transaksi Atomik (ACID) & Stored Procedures:** Pencatatan pemeriksaan fisik dan imunisasi dieksekusi dalam blok transaksi (`BEGIN ... COMMIT / ROLLBACK`) serta didukung *Stored Procedures* (`sp_catat_layanan_posyandu`, `sp_cek_status_gizi`, `sp_rekap_imunisasi_bulanan`). Jika sisa kuota pada `stok_batch` habis (`0`) atau melanggar *constraint*, transaksi otomatis dibatalkan (*rollback*).
+3. **Triggers, Stored Functions, & Scheduled Events:**
+   * **Triggers:** `validasi_berat_lahir` (validasi rentang berat lahir `1.00 - 6.00 kg`), `krgi_stok_imunisasi` (pengurangan otomatis sisa stok batch saat imunisasi tercatat), dan `cegah_hapus_kader` (proteksi penghapusan kader yang memiliki penugasan).
+   * **Stored Functions:** `hitungumur_bulan`, `hitung_jumlah_imunisasi`, dan `total_stok_posyandu`.
+   * **Scheduled Events:** `rekap_harian` (agregasi kunjungan harian otomatis) dan `arsip_dataold` (pemindahan riwayat pemeriksaan `> 30` hari ke `arsip_pemeriksaan_balita`).
+4. **Evaluasi Status Gizi (Z-Score WHO):** Menghitung skor Z-Score **BB/U** balita secara dinamis berdasarkan parameter `median` dan `sd` pada tabel referensi `who_lms`.
+5. **Analitik & Pelaporan:** Menggunakan view `view_laporan_transaksi_bulanan` dan `laporan_transaksi_bulanan` untuk ringkasan kunjungan bulanan per posyandu.
+6. **Simulasi Multi-Role (RBAC):** Pemisahan hak akses sesi antara **Admin**, **Kader Posyandu**, dan **Viewer Kelurahan**.
 
 ---
 
