@@ -4,8 +4,9 @@ declare(strict_types=1);
 /**
  * Template Konfigurasi Kredensial Database MariaDB (Contoh).
  *
- * Salin file ini menjadi `config/database.php` dan sesuaikan kredensialnya.
- * File `config/database.php` diabaikan oleh Git (.gitignore) demi keamanan.
+ * Salin file ini menjadi `config/credentials.php` dan sesuaikan kredensialnya.
+ * File `config/credentials.php` dan `config/database.php` diabaikan oleh Git (.gitignore) demi keamanan.
+ * `config/database.php` akan otomatis membaca `config/credentials.php` jika tersedia.
  *
  * Catatan RBAC:
  * Saat ini seluruh role ('admin', 'kader', 'viewer') diarahkan ke 'root' lokal

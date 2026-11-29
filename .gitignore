@@ -1,4 +1,5 @@
 ﻿config/database.php
+config/credentials.php
 .DS_Store
 Thumbs.db
 *.log
