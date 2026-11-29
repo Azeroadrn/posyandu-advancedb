@@ -1,4 +1,4 @@
-# 🏥 Pengembangan Basis Data dan Aplikasi Dashboard Posyandu Terintegrasi dengan Optimasi Query, Transaksi, dan Otomatisasi Arsip
+# Pengembangan Basis Data dan Aplikasi Dashboard Posyandu Terintegrasi dengan Optimasi Query, Transaksi, dan Otomatisasi Arsip
 
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
 [![Database](https://img.shields.io/badge/MariaDB-10.4%2B-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org/)
@@ -8,7 +8,7 @@ Repositori ini berisi kode sumber aplikasi web **Dashboard Posyandu Terintegrasi
 
 ---
 
-## 🎯 Arsitektur & Fitur Utama Basis Data
+## Arsitektur & Fitur Utama Basis Data
 
 1. **Skema Relasional Ternormalisasi (3NF):**
    Terdiri dari **11 tabel operasional** (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`) serta **1 tabel standar referensi antropometri WHO (`who_lms`)**.
@@ -27,7 +27,7 @@ Repositori ini berisi kode sumber aplikasi web **Dashboard Posyandu Terintegrasi
 
 ---
 
-## 📂 Struktur Direktori
+## Struktur Direktori
 
 ```text
 posyandu-advancedb/
@@ -51,7 +51,7 @@ posyandu-advancedb/
 ├── .gitignore                    # Pengecualian file konfigurasi lokal
 └── README.md                     # Dokumentasi repositori
 
-🛠️ Panduan Instalasi Lokal (XAMPP)Clone Repositori
+Panduan Instalasi Lokal (XAMPP)Clone Repositori
 Masuk ke direktori htdocs XAMPP Anda, lalu jalankan:Bashgit clone [https://github.com/Azeroadrn/posyandu-advancedb.git](https://github.com/Azeroadrn/posyandu-advancedb.git)
 cd posyandu-advancedb
 Persiapan Database (db_posyandu)Buka XAMPP Control Panel, aktifkan modul Apache dan MySQL[cite: 3].Akses http://localhost/phpmyadmin, buat database baru bernama db_posyandu[cite: 3].Pilih database db_posyandu, buka tab Import, lalu impor file sql/db_posyandu.sql[cite: 3].Konfigurasi Koneksi PHP
@@ -59,4 +59,4 @@ Salin file templat kredensial menjadi file konfigurasi aktif:Bashcp config/crede
 Sesuaikan pengaturan koneksi MariaDB lokal Anda di dalam config/database.php (default XAMPP: host 127.0.0.1, port 3306, user root, password kosong "")[cite: 3].Akses Aplikasi
 Buka browser dan kunjungi:Plaintexthttp://localhost/posyandu-advancedb/
 
-🔐 Akun Simulasi Pengujian (Multi-Role)Peran OperasionalRole SesiHak Akses UtamaAdmin PosyanduadminAkses penuh (SELECT, INSERT, UPDATE, DELETE) serta eksekusi prosedur rekap & arsip[cite: 3, 5].Kader PosyandukaderPencatatan kunjungan pemeriksaan, imunisasi, dan pemantauan stok vaksin (tanpa hak hapus)[cite: 3, 5].Viewer KelurahanviewerMode Read-Only (SELECT) untuk pemantauan dashboard dan laporan transaksi bulanan[cite: 3, 5].👥 Tim Pengembang (Kelompok 7 — Kelas A)Disusun untuk memenuhi tugas akhir mata kuliah Basis Data Lanjut (Dosen Pengampu: Nindy Irzavika, S.Si., M.T.), Program Studi S1 Sains Data, Fakultas Ilmu Komputer, UPN "Veteran" Jakarta:   Nama MahasiswaNIMFokus KontribusiDaffa Adriansyah2510514033Normalisasi 3NF, Implementasi RBAC (GRANT/REVOKE), & Pengembangan Backend PHP[cite: 3]Anggota 22510514xxxPerancangan Skema Relasional, DDL/DML, & Optimasi Query (CTE/Index)Anggota 32510514xxxPemodelan ERD, Stored Procedure, Trigger, & Stored FunctionAnggota 42510514xxxManajemen Transaksi ACID, Event Scheduler/Arsip, & Penyusunan Laporan Jurnal
+Akun Simulasi Pengujian (Multi-Role)Peran OperasionalRole SesiHak Akses UtamaAdmin PosyanduadminAkses penuh (SELECT, INSERT, UPDATE, DELETE) serta eksekusi prosedur rekap & arsip[cite: 3, 5].Kader PosyandukaderPencatatan kunjungan pemeriksaan, imunisasi, dan pemantauan stok vaksin (tanpa hak hapus)[cite: 3, 5].Viewer KelurahanviewerMode Read-Only (SELECT) untuk pemantauan dashboard dan laporan transaksi bulanan[cite: 3, 5].👥 Tim Pengembang (Kelompok 7 — Kelas A)Disusun untuk memenuhi tugas akhir mata kuliah Basis Data Lanjut (Dosen Pengampu: Nindy Irzavika, S.Si., M.T.), Program Studi S1 Sains Data, Fakultas Ilmu Komputer, UPN "Veteran" Jakarta:   Nama MahasiswaNIMFokus KontribusiDaffa Adriansyah2510514033Normalisasi 3NF, Implementasi RBAC (GRANT/REVOKE), & Pengembangan Backend PHP[cite: 3]Anggota 22510514xxxPerancangan Skema Relasional, DDL/DML, & Optimasi Query (CTE/Index)Anggota 32510514xxxPemodelan ERD, Stored Procedure, Trigger, & Stored FunctionAnggota 42510514xxxManajemen Transaksi ACID, Event Scheduler/Arsip, & Penyusunan Laporan Jurnal
