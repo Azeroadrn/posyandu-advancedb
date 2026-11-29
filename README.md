@@ -1,105 +1,144 @@
-# Pengembangan Basis Data dan Aplikasi Dashboard Posyandu Terintegrasi dengan Optimasi Query, Transaksi, dan Otomatisasi Arsip
+# *nama-website*, Sistem Informasi Pelayanan Balita & Manajemen Stok Vaksin Terpadu
 
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
 [![Database](https://img.shields.io/badge/MariaDB-10.4%2B-003545?style=flat-square&logo=mariadb&logoColor=white)](https://mariadb.org/)
 [![UI Framework](https://img.shields.io/badge/Bootstrap-5.3-7952B3?style=flat-square&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
 
-Repositori ini berisi kode sumber aplikasi web **Dashboard Posyandu Terintegrasi** berbasis **PHP Native (PDO)** dan **MariaDB** (`db_posyandu`). Sistem ini dirancang untuk mendigitalisasi pencatatan pelayanan kesehatan balita, imunisasi, dan pengelolaan stok vaksin multi-posyandu dengan menitikberatkan pada penerapan mekanisme **Basis Data Lanjut** secara langsung di sisi DBMS.
+Aplikasi web berbasis **PHP Native (PDO)** dan **MariaDB** untuk mendigitalisasi pencatatan tumbuh kembang balita, layanan imunisasi, serta pengendalian logistik stok vaksin berbasis *batch* pada tingkat kelurahan (**Kelurahan Sukamaju**).
+
+Proyek ini disusun sebagai **Tugas Akhir (UAS) Mata Kuliah Basis Data Lanjut** — Program Studi S1 Sains Data, Fakultas Ilmu Komputer, **UPN "Veteran" Jakarta**.
 
 ---
 
-## Arsitektur & Fitur Utama Basis Data
+## Fitur Utama & Konsep Basis Data Lanjut
 
-1. **Skema Relasional Ternormalisasi (3NF):**
-   Terdiri dari **11 tabel operasional** (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`) serta **1 tabel standar referensi antropometri WHO (`who_lms`)**[cite: 4].
-2. **Optimasi Query & Pelaporan Analitik:**
-   - Penerapan *indexing* (`idx_tgl_periksa`) untuk mempercepat pencarian riwayat pemeriksaan berdasarkan rentang tanggal.
-   - Penggunaan *Common Table Expression* (CTE) dan `view_laporan_transaksi_bulanan` untuk agregasi cakupan pelayanan, rata-rata pertumbuhan balita, dan frekuensi distribusi vaksin per posyandu.
-3. **Manajemen Transaksi Atomik (ACID):**
-   - Pencatatan layanan pemeriksaan fisik (`pemeriksaan_balita`) dan penyuntikan vaksin (`imunisasi`) dibungkus dalam satu transaksi atomik (`BEGIN ... COMMIT / ROLLBACK`).
-   - Jika kuota `stok_batch` habis (`jumlah_sisa = 0`) atau melanggar *constraint*, transaksi otomatis dibatalkan (*rollback*) guna mencegah inkonsistensi data.
-4. **Otomasi Bisnis & Kalkulasi Status Gizi (Trigger, Procedure, & Function):**
-   - **Trigger:** Validasi batas wajar berat lahir balita (`validasi_berat_lahir`), perlindungan data kader aktif (`cegah_hapus_kader`), dan pemotongan kuota stok vaksin otomatis per *batch* (`krgi_stok_imunisasi`).
-   - **Stored Procedure & Function:** Kalkulasi usia balita dalam satuan bulan (`hitung_umur_bulan`), agregasi sisa stok posyandu (`total_stok_posyandu`), serta evaluasi status gizi **Z-Score (BB/U)** berdasarkan standar `who_lms` (`sp_cek_status_gizi`)[cite: 4].
-5. **Kontrol Hak Akses (RBAC) & Otomatisasi Arsip:**
-   - Pemisahan hak akses pengguna tingkat database (`GRANT` & `REVOKE`) untuk peran **Admin**, **Kader**, dan **Viewer**.
-   - Prosedur rekapitulasi harian dan pengarsipan otomatis data pemeriksaan yang berusia lebih dari 30 hari (`> 30 hari`) ke tabel arsip agar kinerja tabel operasional utama tetap ringan.
+1. **Skema Relasional Ternormalisasi (3NF):** Menggunakan 11 tabel operasional (`posyandu`, `warga`, `balita`, `kader`, `jadwal`, `penugasan_kader`, `pemeriksaan_balita`, `jenis_imunisasi`, `imunisasi`, `barang`, `stok_batch`) dan 1 tabel standar antropometri WHO (`who_lms`).
+2. **Transaksi Atomik (ACID):** Pencatatan pemeriksaan fisik dan imunisasi dieksekusi dalam blok transaksi (`BEGIN ... COMMIT / ROLLBACK`). Jika sisa kuota pada `stok_batch` habis (`0`) atau melanggar *constraint*, transaksi otomatis dibatalkan (*rollback*).
+3. **Evaluasi Status Gizi (Z-Score WHO):** Menghitung skor Z-Score **BB/U** balita secara dinamis berdasarkan parameter `median` dan `sd` pada tabel referensi `who_lms`.
+4. **Analitik & Pelaporan:** Menggunakan `view_laporan_transaksi_bulanan` untuk ringkasan kunjungan serta perhitungan umur balita otomatis.
+5. **Simulasi Multi-Role (RBAC):** Pemisahan hak akses sesi antara **Admin**, **Kader Posyandu**, dan **Viewer Kelurahan**.
 
 ---
 
-## 📂 Struktur Direktori
+## Panduan Instalasi & Menjalankan Proyek di Lokal (XAMPP)
 
+Ikuti langkah-langkah berikut secara berurutan agar aplikasi berjalan lancar di komputer masing-masing:
+
+### Langkah 1: Persiapan Aplikasi
+Pastikan komputer Anda sudah terinstal:
+* **XAMPP** (versi PHP 8.0 ke atas)
+* **Git** (cek dengan mengetik `git --version` di terminal/CMD)
+* **VS Code** atau browser modern
+
+---
+
+### Langkah 2: Clone Repositori ke Folder `htdocs` XAMPP
+1. Buka **Terminal / Command Prompt / PowerShell**.
+2. Arahkan direktori ke folder `htdocs` di dalam instalasi XAMPP Anda (sesuaikan drive instalasi XAMPP Anda, umumnya di `C:\xampp\htdocs` atau `D:\Documents\XAMPP\htdocs`):
+   ```bash
+   cd C:\xampp\htdocs
+   ```
+3. Jalankan perintah `git clone` untuk mengunduh proyek dari GitHub:
+   ```bash
+   git clone https://github.com/Azeroadrn/posyandu-advancedb.git
+   ```
+4. Masuk ke folder proyek yang baru terunduh:
+   ```bash
+   cd posyandu-advancedb
+   ```
+
+---
+
+### Langkah 3: Menyalakan Apache & MySQL di XAMPP
+1. Buka aplikasi **XAMPP Control Panel**.
+2. Klik tombol **Start** pada baris **Apache** dan **MySQL** hingga keduanya berubah status menjadi hijau.
+
+---
+
+### Langkah 4: Import Database (`db_posyandu`)
+1. Buka browser dan akses **phpMyAdmin**:
+   ```text
+   http://localhost/phpmyadmin
+   ```
+2. Pada panel sebelah kiri, klik **New** (Baru).
+3. Isi kolom *Database name* dengan nama **`db_posyandu`**, lalu klik **Create** (Buat).
+4. Pastikan database `db_posyandu` sudah terpilih (aktif), lalu klik tab **Import** (Impor) di menu bagian atas.
+5. Klik **Choose File** (Pilih File), cari file `.sql` di dalam folder proyek `posyandu-advancedb` (cek di folder `sql/` atau direktori utama proyek).
+6. Gulir ke bawah dan klik **Import** (Go) hingga muncul notifikasi hijau *"Import has been successfully finished"*.
+
+---
+
+### Langkah 5: Konfigurasi Koneksi Database PHP
+File `config/database.php` sengaja tidak diunggah ke GitHub (diabaikan oleh `.gitignore`) agar pengaturan password XAMPP lokal tiap anggota tidak saling menimpa saat melakukan `git pull`.
+
+1. Buka folder `config/` di dalam proyek `posyandu-advancedb`.
+2. Salin (*copy-paste*) file **`credentials.example.php`** dan ubah nama salinannya menjadi **`database.php`** (atau jalankan lewat terminal):
+   ```bash
+   copy config\credentials.example.php config\database.php
+   ```
+3. Buka `config/database.php` dan pastikan pengaturannya sesuai dengan XAMPP lokal Anda (bawaan standar XAMPP menggunakan user `root` dan password kosong `''`):
+   ```php
+   $host = '127.0.0.1';
+   $port = '3306';
+   $dbname = 'db_posyandu';
+   $username = 'root';
+   $password = '';
+   ```
+
+---
+
+### Langkah 6: Jalankan Website di Browser
+Buka browser Anda dan akses alamat berikut:
 ```text
-posyandu-advancedb/
-├── config/
-│   └── credentials.example.php   # Template konfigurasi koneksi PDO
-├── includes/
-│   ├── auth_check.php            # Validasi sesi login multi-role
-│   ├── header.php                # Template navigasi & layout antarmuka
-│   └── footer.php                # Template footer & komponen grafik
-├── sql/
-│   └── db_posyandu.sql           # Dump struktur tabel, data awal, & view
-├── tests/
-│   └── test_core.php             # Skrip pengujian koneksi & kueri database
-├── index.php                     # Halaman login simulasi multi-role
-├── dashboard.php                 # Dashboard ringkasan, View bulanan, & grafik
-├── balita.php                    # Manajemen data balita & uji validasi berat lahir
-├── kader.php                     # Manajemen data kader & uji integritas relasi
-├── layanan.php                   # Form transaksi pelayanan atomik & Z-Score WHO
-├── arsip.php                     # Rekap harian & pengarsipan data lama (> 30 hari)
-├── logout.php                    # Penghancur sesi pengguna
-├── .gitignore                    # Pengecualian file konfigurasi lokal
-└── README.md                     # Dokumentasi repositori
+http://localhost/posyandu-advancedb/
 ```
 
 ---
 
-## Panduan Instalasi Lokal (XAMPP)
+## Panduan Kolaborasi Git 
 
-1. **Clone Repositori**
-   Masuk ke direktori `htdocs` XAMPP Anda, lalu jalankan:
+Setiap kali ingin mengambil pembaruan kode terbaru dari rekan tim atau mengirim perubahan kode Anda ke GitHub, ikuti alur aman berikut di terminal VS Code:
+
+1. **Mengambil update terbaru dari GitHub (`git pull`):**
    ```bash
-   git clone [https://github.com/Azeroadrn/posyandu-advancedb.git](https://github.com/Azeroadrn/posyandu-advancedb.git)
-   cd posyandu-advancedb
+   git pull origin main
    ```
+   *(Catatan: Jika terdapat pembaruan struktur database di folder `sql/`, silakan import ulang database `db_posyandu` di phpMyAdmin).*
 
-2. **Persiapan Database (`db_posyandu`)**
-   - Buka **XAMPP Control Panel**, aktifkan modul **Apache** dan **MySQL**.
-   - Akses `http://localhost/phpmyadmin`, buat database baru bernama **`db_posyandu`**.
-   - Pilih database `db_posyandu`, buka tab **Import**, lalu impor file `sql/db_posyandu.sql`.
-
-3. **Konfigurasi Koneksi PHP**
-   Salin file templat kredensial menjadi file konfigurasi aktif:
+2. **Mengunggah perubahan kode Anda ke GitHub (`git push`):**
    ```bash
-   cp config/credentials.example.php config/database.php
-   ```
-   Sesuaikan pengaturan koneksi MariaDB lokal Anda di dalam `config/database.php` (default XAMPP: host `127.0.0.1`, port `3306`, user `root`, password kosong `""`).
-
-4. **Akses Aplikasi**
-   Buka browser dan kunjungi:
-   ```text
-   http://localhost/posyandu-advancedb/
+   git status
+   git add .
+   git commit -m "feat: deskripsi singkat perubahan yang dikerjakan"
+   git push origin main
    ```
 
 ---
 
-## Akun Simulasi Pengujian (Multi-Role)
+## Troubleshooting Umum (Jika Terjadi Error)
 
-| Peran Operasional | Role Sesi | Hak Akses Utama |
+| Masalah / Pesan Error | Penyebab | Solusi |
 | :--- | :--- | :--- |
-| **Admin Posyandu** | `admin` | Akses penuh (`SELECT, INSERT, UPDATE, DELETE`) serta eksekusi prosedur rekap & arsip. |
-| **Kader Posyandu** | `kader` | Pencatatan kunjungan pemeriksaan, imunisasi, dan pemantauan stok vaksin (tanpa hak hapus). |
-| **Viewer Kelurahan** | `viewer` | Mode *Read-Only* (`SELECT`) untuk pemantauan dashboard dan laporan transaksi bulanan. |
+| **`SQLSTATE[HY000] [2002] No connection could be made`** | Modul MySQL di XAMPP belum dinyalakan. | Buka XAMPP Control Panel dan klik **Start** pada **MySQL**. |
+| **`SQLSTATE[HY000] [1049] Unknown database 'db_posyandu'`** | Database `db_posyandu` belum dibuat di phpMyAdmin. | Buat database bernama `db_posyandu` di phpMyAdmin lalu import file `.sql`. |
+| **`Failed to open stream: No such file or directory (config/database.php)`** | Belum menyalin file contoh konfigurasi. | Salin `config/credentials.example.php` menjadi `config/database.php`. |
+| **Port 3306 / 80 Bentrok di XAMPP** | Ada aplikasi lain (MySQL Service / Skype / IIS) yang memakai port sama. | Ubah port di `my.ini` / `httpd.conf` XAMPP dan sesuaikan angka `$port` di `config/database.php`. |
+
+---
+
+## Peran Simulasi Pengujian (Login Aplikasi)
+
+| Peran Sesi | Hak Akses Utama |
+| :--- | :--- |
+| **Admin** (`admin`) | Akses penuh seluruh modul master data, transaksi pelayanan, dan rekap arsip. |
+| **Kader** (`kader`) | Input pemeriksaan fisik balita, pencatatan imunisasi, dan pemantauan stok vaksin. |
+| **Viewer** (`viewer`) | Mode *Read-Only* untuk melihat dashboard analitik dan laporan transaksi bulanan. |
 
 ---
 
 ## Tim Pengembang (Kelompok 7 — Kelas A)
 
-Disusun untuk memenuhi tugas akhir mata kuliah **Basis Data Lanjut** (Dosen Pengampu: *Nindy Irzavika, S.Si., M.T.*), Program Studi S1 Sains Data, Fakultas Ilmu Komputer, **UPN "Veteran" Jakarta**:
-
-| Nama Mahasiswa | NIM | Fokus Kontribusi |
-| :--- | :--- | :--- |
-| **Anggota 1** | `2510514033` | Normalisasi 3NF, Implementasi RBAC (`GRANT`/`REVOKE`), & Pengembangan Backend PHP |
-| **Anggota 2** | `2510514xxx` | Perancangan Skema Relasional, DDL/DML, & Optimasi Query (CTE/Index) |
-| **Anggota 3** | `2510514xxx` | Pemodelan ERD, Stored Procedure, Trigger, & Stored Function |
-| **Anggota 4** | `2510514xxx` | Manajemen Transaksi ACID, Event Scheduler/Arsip, & Penyusunan Laporan Jurnal |
+* **Anggota 1** — *Database Design, Normalization (3NF), RBAC, & Backend Integration*
+* **Anggota 2** — *ERD Modeling, Stored Procedures, & Atomic Transactions*
+* **Anggota 3** — *Triggers, Functions, & Master Data Modules*
+* **Anggota 4** — *Dashboard Analytics, ACID Testing, & Journal Report*
