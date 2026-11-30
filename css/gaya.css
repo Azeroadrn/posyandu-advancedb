@@ -1,0 +1,238 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* =========================================================
+   1. WARNA & PENGATURAN UTAMA  (ubah warna cukup di sini)
+   ========================================================= */
+:root{
+  --teal:#0d9488; --teal-d:#0f766e; --teal-l:#2dd4bf; --green:#10b981;
+  --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --soft:#e6f4f1; --bg:#f3f7f6;
+
+  /* footer (bar paling bawah) */
+  --footer-bg:#0f3d3a; --footer-teks:#cfe9e5; --footer-garis:#2dd4bf;
+
+  --wrap:1200px;   /* lebar maksimal header & konten */
+  --radius:16px;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.06);
+  --shadow-hover:0 2px 4px rgba(15,23,42,.05),0 14px 30px rgba(13,148,136,.15);
+  --gutter:max(16px,calc((100% - var(--wrap)) / 2));
+}
+
+/* =========================================================
+   2. DASAR  (body = kolom penuh layar, supaya footer menempel di bawah)
+   ========================================================= */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;display:flex;flex-direction:column;min-height:100vh;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.55;
+  color:var(--ink);-webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(900px 420px at 0% -10%,#d7f1ec 0%,transparent 60%),
+    radial-gradient(800px 380px at 100% 0%,#dff1fb 0%,transparent 55%),
+    var(--bg);
+  background-attachment:fixed;
+}
+body > *{flex-shrink:0}
+::selection{background:rgba(13,148,136,.25)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#94a3b8;background-clip:padding-box;border:2px solid transparent}
+
+/* semua konten (selain header) dibatasi lebar --wrap dan di tengah */
+body > :not(header){margin-left:var(--gutter);margin-right:var(--gutter)}
+.ic{flex:none;vertical-align:middle}
+
+/* =========================================================
+   3. FOOTER (bar paling bawah, selalu menempel di dasar layar)
+   ========================================================= */
+body::before{content:"";order:98;margin-top:auto;height:48px;flex:none}   /* pendorong + jarak minimum */
+body::after{
+  content:"SI-POSYANDU — Kelurahan Sukamaju (Sistem Basis Data Terpadu)   •   Tugas Akhir Basis Data Lanjut • S1 Sains Data UPNVJ";
+  order:99;display:block;flex:none;padding:20px 16px;text-align:center;font-size:12.5px;letter-spacing:.01em;
+  background:var(--footer-bg);color:var(--footer-teks);border-top:3px solid var(--footer-garis);
+}
+
+/* =========================================================
+   4. HEADER & MENU
+   ========================================================= */
+.topbar{
+  position:sticky;top:0;z-index:30;
+  background:rgba(255,255,255,.82);
+  -webkit-backdrop-filter:saturate(160%) blur(12px);backdrop-filter:saturate(160%) blur(12px);
+  border-bottom:1px solid rgba(226,232,240,.9);
+}
+.topbar-in{padding:10px var(--gutter);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.01em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand-logo{width:32px;height:32px;border-radius:9px;color:#fff;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--teal),var(--green));box-shadow:0 4px 10px rgba(13,148,136,.35)}
+.menu{display:flex;gap:2px;flex:1;flex-wrap:wrap}
+.menu a{
+  display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:11px;white-space:nowrap;
+  color:#475569;text-decoration:none;font-weight:500;font-size:13.5px;border:1px solid transparent;
+  transition:background .18s,color .18s,box-shadow .18s,transform .18s;
+}
+.menu a:hover{background:rgba(13,148,136,.09);color:var(--teal-d);transform:translateY(-1px)}
+.menu a.aktif{
+  color:var(--teal-d);font-weight:600;
+  background:linear-gradient(180deg,rgba(13,148,136,.17),rgba(13,148,136,.09));
+  box-shadow:inset 0 0 0 1px rgba(13,148,136,.28),0 4px 12px rgba(13,148,136,.14);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.topbar-right{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.role-badge{display:inline-flex;align-items:center;gap:6px;color:#fff;padding:6px 13px;border-radius:99px;font-size:12px;font-weight:600;
+  background:linear-gradient(135deg,var(--green),#059669);box-shadow:0 3px 8px rgba(16,185,129,.3)}
+.role-badge.role-admin{background:linear-gradient(135deg,var(--teal),var(--teal-d));box-shadow:0 3px 8px rgba(13,148,136,.3)}
+.role-badge.role-viewer{background:linear-gradient(135deg,#64748b,#475569);box-shadow:0 3px 8px rgba(71,85,105,.3)}
+.btn-keluar{display:inline-flex;align-items:center;gap:6px;border:1px solid #fecaca;color:#ef4444;background:#fff;
+  padding:6px 13px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:500;transition:background .15s,box-shadow .15s}
+.btn-keluar:hover{background:#fef2f2;box-shadow:0 2px 8px rgba(239,68,68,.15)}
+
+/* =========================================================
+   5. JUDUL
+   ========================================================= */
+h1{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:30px;margin-bottom:16px}
+h2{font-size:16px;font-weight:700;margin-top:30px;margin-bottom:10px;display:flex;align-items:center;gap:9px}
+h2::before{content:"";width:4px;height:18px;border-radius:3px;background:linear-gradient(var(--teal-l),var(--teal))}
+h3{font-size:14px;font-weight:600;color:var(--teal-d);margin-top:20px;margin-bottom:6px}
+body > hr{border:0;border-top:1px solid var(--line);margin-top:30px;margin-bottom:0}
+body > p{margin-top:8px;margin-bottom:8px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:30px;margin-bottom:22px}
+.page-head h1{margin:0 0 2px}
+.page-head p{margin:0;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  padding:7px 13px;font-size:12px;color:var(--muted);box-shadow:var(--shadow)}
+
+/* =========================================================
+   6. KARTU
+   ========================================================= */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-bottom:20px}
+.stat{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:20px 22px;display:flex;align-items:center;gap:16px;
+  transition:transform .2s,box-shadow .2s,border-color .2s;
+}
+.stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover);border-color:#b7e4dd}
+.stat-ic{width:58px;height:58px;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#e6f4f1,#d1f5ec);color:var(--teal)}
+.stat:nth-child(2) .stat-ic{background:linear-gradient(135deg,#e0f2fe,#cfeafc);color:#0284c7}
+.stat:nth-child(3) .stat-ic{background:linear-gradient(135deg,#dcfce7,#c7f5d9);color:#16a34a}
+.stat-label{font-size:13px;color:var(--muted)}
+.stat-val{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.stat-val small{font-size:14px;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:8px;padding:15px 20px;border-bottom:1px solid var(--line);font-weight:600;
+  background:linear-gradient(180deg,#fff,#fafdfc)}
+.card-h .ic{color:var(--teal)}
+.card-h .tag{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 10px;background:#f8fafc}
+.card-b{padding:18px 20px}
+.chart-box{position:relative;height:300px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:20px}
+.badge{display:inline-block;min-width:26px;text-align:center;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--teal-d);font-weight:700;font-size:12px}
+.num{text-align:right}
+
+/* =========================================================
+   7. TABEL
+   ========================================================= */
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;border:0}
+body > table{
+  width:calc(100% - 2 * var(--gutter));border-collapse:separate;border-spacing:0;
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:8px;margin-bottom:8px;
+}
+body > table th:first-child{border-top-left-radius:calc(var(--radius) - 1px)}
+body > table th:last-child{border-top-right-radius:calc(var(--radius) - 1px)}
+th{background:#f6faf9;color:var(--muted);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;text-align:left}
+th,td{padding:12px 16px;border:0;border-bottom:1px solid var(--line)}
+tbody tr:nth-child(even) td{background:#fbfdfc}
+tbody tr:hover td{background:#effaf7}
+tbody tr:last-child td{border-bottom:0}
+
+/* =========================================================
+   8. FORM & TOMBOL
+   ========================================================= */
+body > form{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-top:8px;margin-bottom:8px}
+form p{margin:0 0 14px}
+form p:last-child{margin-bottom:0}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:0 0 18px;background:#fcfefd}
+legend{padding:0 8px;font-weight:700;color:var(--teal-d);font-size:13px}
+label{font-weight:600;font-size:13px;color:#334155}
+input,select{padding:10px 13px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#f8fafc;margin-top:5px;color:var(--ink);
+  transition:border-color .15s,box-shadow .15s,background .15s}
+form p input,form p select{min-width:280px;max-width:100%}
+input:hover,select:hover{border-color:#94a3b8}
+input:focus,select:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 4px rgba(13,148,136,.16);background:#fff}
+button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;border:0;padding:10px 20px;border-radius:10px;
+  font:inherit;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--teal),var(--teal-d));
+  box-shadow:0 2px 6px rgba(13,148,136,.25);transition:transform .15s,box-shadow .15s,filter .15s;
+}
+button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(13,148,136,.3);filter:brightness(1.05)}
+button:active{transform:translateY(0);box-shadow:0 2px 6px rgba(13,148,136,.25)}
+td form{background:none;border:0;box-shadow:none;padding:0;margin:0}
+td button{background:linear-gradient(135deg,#f87171,#ef4444);box-shadow:0 2px 6px rgba(239,68,68,.25);padding:6px 13px;font-size:13px}
+td button:hover{box-shadow:0 8px 16px rgba(239,68,68,.3)}
+
+/* =========================================================
+   9. PESAN, DAFTAR, KODE
+   ========================================================= */
+.ok,.err{padding:12px 16px;border-radius:11px;font-size:14px;border-left-width:4px;border-left-style:solid}
+.ok{background:#ecfdf3;color:#166534;border:1px solid #bbf7d0;border-left-color:#22c55e}
+.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-left-color:#ef4444}
+ul.err{padding-left:36px}
+body > ul{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 18px 14px 38px;margin-top:8px;margin-bottom:8px}
+pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:12px;overflow-x:auto;font-size:13px;line-height:1.6;
+  border:1px solid #1e293b;font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+body > pre{margin-top:6px;margin-bottom:8px}
+
+/* =========================================================
+   10. HALAMAN LOGIN
+   ========================================================= */
+body.halaman-login{
+  background:
+    radial-gradient(620px 420px at 14% 18%,rgba(45,212,191,.38),transparent 65%),
+    radial-gradient(540px 400px at 86% 82%,rgba(56,189,248,.30),transparent 65%),
+    linear-gradient(135deg,#ecfdf9,#d9f3ee 50%,#d3ebf7);
+  background-attachment:fixed;
+}
+body.halaman-login::before{display:none}
+body.halaman-login > .login-wrap{flex:1;display:grid;place-items:center;width:100%;margin:0;padding:40px 16px}
+
+.login-card{
+  width:100%;max-width:420px;background:rgba(255,255,255,.96);border:1px solid rgba(226,232,240,.9);border-radius:22px;
+  box-shadow:0 20px 50px rgba(15,61,58,.14),0 2px 6px rgba(15,23,42,.05);padding:36px 34px;
+}
+.login-logo{width:62px;height:62px;border-radius:17px;display:grid;place-items:center;margin:0 auto 16px;color:#fff;
+  background:linear-gradient(135deg,var(--teal),var(--green));box-shadow:0 10px 24px rgba(13,148,136,.38)}
+.login-card h1{text-align:center;font-size:25px;margin:0 0 6px}
+.login-card .sub{text-align:center;margin:0 0 24px;font-size:13px;color:var(--muted)}
+.login-card .err{margin:0 0 16px}
+.login-card form{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.login-card p{margin:0 0 14px}
+.login-card input{width:100%;min-width:0}
+.btn-block{width:100%;padding:12px}
+.role-info{border-top:1px solid var(--line);margin-top:24px;padding-top:18px}
+.role-info h3{font-size:12px;color:var(--muted);margin:0 0 12px;text-transform:uppercase;letter-spacing:.05em}
+.role-item{display:flex;gap:11px;margin-bottom:13px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.role-item svg{color:var(--teal);margin-top:2px;flex:none}
+.role-item strong{color:var(--ink)}
+
+/* =========================================================
+   11. ANIMASI & RESPONSIF
+   ========================================================= */
+@keyframes naik{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.login-card,.stat,.card{animation:naik .5s ease both}
+.stat:nth-child(2){animation-delay:.07s}
+.stat:nth-child(3){animation-delay:.14s}
+
+@media (max-width:1000px){
+  .topbar-in{gap:10px}
+  .menu{order:3;flex:none;width:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+}
+@media (max-width:760px){
+  form p input,form p select{min-width:0;width:100%}
+  h1{font-size:23px}
+  th,td{padding:10px 12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important;transition:none !important}
+}

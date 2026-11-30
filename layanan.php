@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Modul Transaksi Pelayanan Posyandu Atomik (HTML Polos Standar Tanpa CSS).
+ * Modul Transaksi Pelayanan Posyandu Atomik.
  * - Menampilkan tabel pemantauan stok_batch (JOIN barang dan posyandu) di bagian atas.
  * - Menyediakan form input kunjungan pelayanan + opsional imunisasi.
- * - Mengeksekusi blok transaksi atomik ($pdo->beginTransaction() -> commit / rollBack)
- *   beserta perhitungan Z-Score & Status Gizi BB/U berdasarkan referensi who_lms.
+ * - Mode 1: transaksi atomik di PHP (beginTransaction -> commit / rollBack), status gizi dari sp_cek_status_gizi.
+ * - Mode 2: memanggil Stored Procedure sp_catat_layanan_posyandu.
+ * - Pengurangan stok vaksin dilakukan otomatis oleh trigger krgi_stok_imunisasi.
  */
 
 ob_start();
@@ -18,6 +19,8 @@ require_once __DIR__ . '/includes/layanan_data.php';
 
 $errors = [];
 $transactionResult = null;
+$procedureMessage = '';
+$procedureGizi = null;
 
 $oldInput = [
     'id_balita' => '',
@@ -47,7 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors = $validation['errors'];
         } else {
             try {
-                $transactionResult = processAtomicServiceVisit($pdo, $validation['data']);
+                if (($_POST['mode'] ?? '') === 'procedure') {
+                    callCatatLayananProcedure($pdo, $validation['data']);
+                    $procedureMessage = 'Pelayanan tercatat lewat stored procedure sp_catat_layanan_posyandu (tanggal periksa = hari ini).';
+                    try {
+                        $procedureGizi = callStatusGiziProcedure($pdo, (int) $validation['data']['id_balita']);
+                    } catch (Throwable $e) {
+                        $procedureGizi = null;
+                    }
+                } else {
+                    $transactionResult = processAtomicServiceVisit($pdo, $validation['data']);
+                }
                 // Reset input pengukuran setelah COMMIT berhasil
                 $oldInput['bb'] = '';
                 $oldInput['tb'] = '';
@@ -101,6 +114,7 @@ $csrfToken = getCsrfToken();
 <head>
     <meta charset="UTF-8">
     <title>Pelayanan Posyandu - Sistem Informasi Posyandu</title>
+    <link rel="stylesheet" href="css/gaya.css">
 </head>
 <body>
 <?= $navHtml ?>
@@ -110,14 +124,13 @@ $csrfToken = getCsrfToken();
     <h2>Hasil Transaksi Pelayanan (COMMIT Berhasil)</h2>
     <ul>
         <li>ID Pemeriksaan: <strong><?= escapeHtml((string) $transactionResult['id_pemeriksaan']) ?></strong></li>
-        <li>Nama Balita: <strong><?= escapeHtml((string) $transactionResult['nama_balita']) ?></strong> (<?= escapeHtml((string) $transactionResult['jk']) ?>, Umur: <?= escapeHtml((string) $transactionResult['umur_bulan']) ?> bulan)</li>
+        <li>Nama Balita: <strong><?= escapeHtml((string) $transactionResult['nama_balita']) ?></strong> (Umur: <?= escapeHtml((string) $transactionResult['umur_bulan']) ?> bulan)</li>
         <li>Tanggal Periksa: <?= escapeHtml((string) $transactionResult['tgl_periksa']) ?></li>
         <li>Pengukuran: BB = <?= escapeHtml(number_format((float) $transactionResult['bb'], 1, '.', '')) ?> kg, TB = <?= escapeHtml(number_format((float) $transactionResult['tb'], 1, '.', '')) ?> cm, LK = <?= $transactionResult['lk'] !== null ? escapeHtml(number_format((float) $transactionResult['lk'], 1, '.', '')) . ' cm' : '-' ?></li>
-        <li>Referensi WHO (BB/U, usia terdekat <?= escapeHtml((string) $transactionResult['ref_usia_bulan']) ?> bulan): Median = <?= escapeHtml(number_format((float) $transactionResult['median'], 2, '.', '')) ?>, SD = <?= escapeHtml(number_format((float) $transactionResult['sd'], 2, '.', '')) ?></li>
-        <li>Z-Score BB/U: <strong><?= escapeHtml(number_format((float) $transactionResult['z_score'], 2, '.', '')) ?></strong></li>
+        <li>Z-Score BB/U (stored procedure sp_cek_status_gizi): <strong><?= escapeHtml(number_format((float) $transactionResult['z_score'], 2, '.', '')) ?></strong></li>
         <li>Status Gizi BB/U: <strong><?= escapeHtml((string) $transactionResult['status_gizi']) ?></strong></li>
 <?php if ($transactionResult['id_imunisasi'] !== null): ?>
-        <li>Imunisasi Tercatat: ID Imunisasi #<?= escapeHtml((string) $transactionResult['id_imunisasi']) ?> (Batch: <strong><?= escapeHtml((string) $transactionResult['nomor_batch']) ?></strong>, Dosis ke-<?= escapeHtml((string) $transactionResult['dosis_ke']) ?>)</li>
+        <li>Imunisasi Tercatat: ID Imunisasi #<?= escapeHtml((string) $transactionResult['id_imunisasi']) ?> (Batch: <strong><?= escapeHtml((string) $transactionResult['nomor_batch']) ?></strong>, Dosis ke-<?= escapeHtml((string) $transactionResult['dosis_ke']) ?>). Stok batch dikurangi otomatis oleh trigger.</li>
 <?php else: ?>
         <li>Imunisasi: Tidak dilakukan pada kunjungan ini.</li>
 <?php endif; ?>
@@ -125,9 +138,21 @@ $csrfToken = getCsrfToken();
     <hr>
 <?php endif; ?>
 
+<?php if ($procedureMessage !== ''): ?>
+    <p class="ok"><strong>Sukses:</strong> <?= escapeHtml($procedureMessage) ?></p>
+<?php if ($procedureGizi !== null): ?>
+    <ul>
+        <li>Nama Balita: <strong><?= escapeHtml((string) $procedureGizi['nama_balita']) ?></strong> (Umur: <?= escapeHtml((string) $procedureGizi['umur_bulan']) ?> bulan)</li>
+        <li>Z-Score BB/U: <strong><?= escapeHtml(number_format((float) $procedureGizi['z_score'], 2, '.', '')) ?></strong></li>
+        <li>Status Gizi BB/U: <strong><?= escapeHtml((string) $procedureGizi['status_gizi']) ?></strong></li>
+    </ul>
+<?php endif; ?>
+    <hr>
+<?php endif; ?>
+
 <?php if ($errors !== []): ?>
     <h2>Pesan Error Transaksi</h2>
-    <ul>
+    <ul class="err">
 <?php foreach ($errors as $err): ?>
         <li><strong><?= escapeHtml($err) ?></strong></li>
 <?php endforeach; ?>
@@ -218,7 +243,7 @@ $csrfToken = getCsrfToken();
                 </select>
             </p>
             <p>
-                <label for="tgl_periksa">Tanggal Periksa:</label><br>
+                <label for="tgl_periksa">Tanggal Periksa (mode stored procedure memakai tanggal hari ini):</label><br>
                 <input type="date" name="tgl_periksa" id="tgl_periksa" required value="<?= escapeHtml($oldInput['tgl_periksa']) ?>">
             </p>
             <p>
@@ -278,7 +303,8 @@ $csrfToken = getCsrfToken();
         </fieldset>
 
         <p>
-            <button type="submit">Simpan Kunjungan Pelayanan</button>
+            <button type="submit">Simpan (Transaksi PHP)</button>
+            <button type="submit" name="mode" value="procedure">Simpan via Stored Procedure</button>
         </p>
     </form>
 </body>

@@ -2,11 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Modul Simulasi Rekapitulasi Harian, Kandidat & Tabel Arsip, serta Rekap Imunisasi Bulanan
- * (HTML Polos Standar Tanpa CSS).
- * - Menampilkan simulasi rekap harian aktif & log tabel rekap_harian (Event `rekap_harian`).
- * - Menampilkan kandidat pengarsipan (> 30 hari di pemeriksaan_balita) & isi tabel arsip_pemeriksaan_balita (Event `arsip_dataold`).
- * - Menampilkan rekap imunisasi bulanan per posyandu melalui Stored Procedure `sp_rekap_imunisasi_bulanan`.
+ * Modul Rekap, Arsip, Rekap Imunisasi Bulanan, dan Sistem (khusus admin).
+ * - Rekap harian aktif & log tabel rekap_harian (Event rekap_harian).
+ * - Kandidat pengarsipan & isi tabel arsip_pemeriksaan_balita (Event arsip_dataold).
+ * - Rekap imunisasi bulanan lewat Stored Procedure sp_rekap_imunisasi_bulanan.
+ * - Sistem (admin): hak akses, status event, indexing + uji waktu, struktur tabel.
  */
 
 ob_start();
@@ -31,9 +31,10 @@ $arsipTersimpan = [];
 $posyanduOptions = [];
 $rekapImunisasiBulanan = [];
 
-$filterBulan = trim((string) ($_GET['bulan'] ?? date('Y-m')));
+$defaultBulan = '2025-04';
+$filterBulan = trim((string) ($_GET['bulan'] ?? $defaultBulan));
 if (preg_match('/^\d{4}-\d{2}$/', $filterBulan) !== 1) {
-    $filterBulan = date('Y-m');
+    $filterBulan = $defaultBulan;
 }
 $rawPosyandu = trim((string) ($_GET['id_posyandu'] ?? '1'));
 $filterIdPosyandu = (preg_match('/^\d+$/', $rawPosyandu) === 1 && (int) $rawPosyandu > 0)
@@ -51,19 +52,75 @@ try {
     http_response_code(500);
     $dbError = 'Gagal memuat data rekap dan kandidat arsip: ' . $e->getMessage();
 }
+
+// ===== Bagian Sistem (khusus admin): hak akses, event, indexing, struktur tabel =====
+$isAdmin = (($_SESSION['role'] ?? '') === 'admin');
+$sukses = '';
+$errMsg = '';
+$uji = null;
+$grants = $events = $indexes = $struktur = [];
+$csrfToken = getCsrfToken();
+
+if ($isAdmin) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+            http_response_code(403);
+            $errMsg = 'Permintaan ditolak: token keamanan (CSRF) tidak valid.';
+        } else {
+            try {
+                $op = (string) ($_POST['op'] ?? 'uji');
+                if ($op === 'drop') {
+                    $pdo->exec('DROP INDEX idx_tgl_periksa ON pemeriksaan_balita');
+                    $sukses = 'Index idx_tgl_periksa dihapus.';
+                } elseif ($op === 'create') {
+                    $pdo->exec('CREATE INDEX idx_tgl_periksa ON pemeriksaan_balita (tgl_periksa)');
+                    $sukses = 'Index idx_tgl_periksa dibuat.';
+                }
+
+                $sqlUji = "SELECT * FROM pemeriksaan_balita WHERE tgl_periksa BETWEEN '2026-09-10' AND '2026-10-14'";
+                $ulang = 500;
+                $mulai = microtime(true);
+                for ($i = 0; $i < $ulang; $i++) {
+                    $pdo->query($sqlUji)->fetchAll(PDO::FETCH_ASSOC);
+                }
+                $uji = [
+                    'rata2_ms' => round((microtime(true) - $mulai) * 1000 / $ulang, 4),
+                    'ulang' => $ulang,
+                    'explain' => $pdo->query('EXPLAIN ' . $sqlUji)->fetchAll(PDO::FETCH_ASSOC),
+                ];
+            } catch (PDOException $e) {
+                $errMsg = 'Gagal: ' . $e->getMessage();
+            }
+        }
+    }
+
+    try {
+        $grants = $pdo->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_ASSOC);
+        $events = $pdo->query("SELECT EVENT_NAME, STATUS, INTERVAL_VALUE, INTERVAL_FIELD, STARTS, LAST_EXECUTED
+                               FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'db_posyandu'")->fetchAll(PDO::FETCH_ASSOC);
+        $indexes = $pdo->query('SHOW INDEX FROM pemeriksaan_balita')->fetchAll(PDO::FETCH_ASSOC);
+        $struktur = $pdo->query("SELECT TABLE_NAME AS tabel,
+                                        GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION SEPARATOR ', ') AS kolom
+                                 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'db_posyandu'
+                                 GROUP BY TABLE_NAME")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        $errMsg = 'Gagal memuat data sistem: ' . $e->getMessage();
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <title>Rekap &amp; Arsip - Sistem Informasi Posyandu</title>
+    <link rel="stylesheet" href="css/gaya.css">
 </head>
 <body>
 <?= $navHtml ?>
     <h1>Simulasi Rekapitulasi &amp; Kandidat Pengarsipan</h1>
 
 <?php if ($dbError !== ''): ?>
-    <p><strong>Error Database:</strong> <?= escapeHtml($dbError) ?></p>
+    <p class="err"><strong>Error Database:</strong> <?= escapeHtml($dbError) ?></p>
 <?php endif; ?>
 
     <h2>Simulasi Rekap Harian (Tanggal Acuan Database: <?= escapeHtml($rekap['tanggal_acuan']) ?>)</h2>
@@ -258,5 +315,41 @@ try {
 <?php endif; ?>
         </tbody>
     </table>
+
+<?php if ($isAdmin): ?>
+    <hr>
+    <h1>Sistem (Khusus Admin)</h1>
+
+<?php if ($sukses !== ''): ?>
+    <p class="ok"><strong>Sukses:</strong> <?= escapeHtml($sukses) ?></p>
+<?php endif; ?>
+<?php if ($errMsg !== ''): ?>
+    <p class="err"><strong>Error:</strong> <?= escapeHtml($errMsg) ?></p>
+<?php endif; ?>
+
+    <h2>Hak Akses Akun Aktif (GRANT)</h2>
+    <?= renderTable($grants) ?>
+
+    <h2>Status Event Scheduler</h2>
+    <?= renderTable($events, 'Belum ada event.') ?>
+
+    <h2>Indexing &amp; Uji Waktu Eksekusi</h2>
+    <form method="post" action="arsip.php">
+        <input type="hidden" name="csrf_token" value="<?= escapeHtml($csrfToken) ?>">
+        <button type="submit" name="op" value="drop">DROP INDEX</button>
+        <button type="submit" name="op" value="create">CREATE INDEX</button>
+        <button type="submit" name="op" value="uji">Uji Query</button>
+    </form>
+<?php if ($uji !== null): ?>
+    <p>Rata-rata waktu eksekusi (<?= escapeHtml((string) $uji['ulang']) ?> kali): <strong><?= escapeHtml((string) $uji['rata2_ms']) ?> ms</strong></p>
+    <?= renderTable($uji['explain']) ?>
+<?php endif; ?>
+
+    <h2>Daftar Index pemeriksaan_balita</h2>
+    <?= renderTable($indexes) ?>
+
+    <h2>Struktur Tabel (Desain 3NF)</h2>
+    <?= renderTable($struktur) ?>
+<?php endif; ?>
 </body>
 </html>

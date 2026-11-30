@@ -358,14 +358,9 @@ function processAtomicServiceVisit(PDO $pdo, array $data): array
             $usedBatch = $nomorBatch;
         }
 
-        // c. Hitung status gizi BB/U dengan mencocokkan ke tabel who_lms
-        $gizi = calculateNutritionalStatusBbu(
-            $pdo,
-            (int) $data['id_balita'],
-            (string) $data['tgl_periksa'],
-            (float) $data['bb']
-        );
-
+        // c. Status gizi dihitung oleh Stored Procedure (masih di dalam transaksi, sebelum commit)
+        $gizi = callStatusGiziProcedure($pdo, (int) $data['id_balita']);
+        
         // d. Commit seluruh perubahan secara atomik
         $pdo->commit();
 
@@ -506,4 +501,43 @@ function fetchMonthlyImmunizationRecap(PDO $pdo, string $bulan, int $idPosyandu)
     $stmt->closeCursor();
 
     return $rows;
+}
+
+/** Memanggil Stored Procedure sp_cek_status_gizi (memakai pemeriksaan terbaru balita). */
+function callStatusGiziProcedure(PDO $pdo, int $idBalita): array
+{
+    $stmt = $pdo->prepare('CALL sp_cek_status_gizi(:id_balita)');
+    $stmt->bindValue(':id_balita', $idBalita, PDO::PARAM_INT);
+    $stmt->execute();
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+
+    if ($row === false || !isset($row['status_gizi'])) {
+        $alasan = is_array($row) ? (string) ($row['pesan'] ?? '') : '';
+        throw new RuntimeException($alasan !== '' ? $alasan : 'Status gizi tidak dapat dihitung.');
+    }
+
+    return [
+        'nama_balita' => (string) $row['nama_balita'],
+        'umur_bulan' => (int) $row['usia_bulan'],
+        'z_score' => (float) $row['z_score'],
+        'status_gizi' => (string) $row['status_gizi'],
+    ];
+}
+
+/** Memanggil Stored Procedure sp_catat_layanan_posyandu (tanggal periksa = CURDATE di procedure). */
+function callCatatLayananProcedure(PDO $pdo, array $d): void
+{
+    $stmt = $pdo->prepare('CALL sp_catat_layanan_posyandu(:b, :p, :k, :bb, :tb, :lk, :jenis, :dosis, :batch)');
+    $stmt->bindValue(':b', (int) $d['id_balita'], PDO::PARAM_INT);
+    $stmt->bindValue(':p', (int) $d['id_posyandu'], PDO::PARAM_INT);
+    $stmt->bindValue(':k', (int) $d['id_kader'], PDO::PARAM_INT);
+    $stmt->bindValue(':bb', (string) $d['bb'], PDO::PARAM_STR);
+    $stmt->bindValue(':tb', (string) $d['tb'], PDO::PARAM_STR);
+    $stmt->bindValue(':lk', $d['lk'], $d['lk'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':jenis', $d['id_jenis_imunisasi'], $d['id_jenis_imunisasi'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    $stmt->bindValue(':dosis', $d['dosis_ke'], $d['dosis_ke'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    $stmt->bindValue(':batch', $d['nomor_batch'], $d['nomor_batch'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->execute();
+    $stmt->closeCursor();
 }

@@ -83,6 +83,7 @@ $csrfToken = getCsrfToken();
 <head>
     <meta charset="UTF-8">
     <title>Data Kader - Sistem Informasi Posyandu</title>
+    <link rel="stylesheet" href="css/gaya.css">
 </head>
 <body>
 <?= $navHtml ?>
