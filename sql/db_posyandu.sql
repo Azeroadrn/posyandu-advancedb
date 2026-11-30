@@ -8,9 +8,9 @@
 -- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-SET FOREIGN_KEY_CHECKS = 0;
 START TRANSACTION;
 SET time_zone = "+00:00";
+
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -20,18 +20,14 @@ SET time_zone = "+00:00";
 --
 -- Database: `db_posyandu`
 --
-CREATE DATABASE IF NOT EXISTS `db_posyandu` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE `db_posyandu`;
 
 DELIMITER $$
 --
 -- Procedures
 --
-DROP PROCEDURE IF EXISTS `sp_catat_layanan_posyandu`$$
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_catat_layanan_posyandu` (IN `p_id_balita` INT, IN `p_id_posyandu` INT, IN `p_id_kader` INT, IN `p_bb` DECIMAL(5,2), IN `p_tb` DECIMAL(5,2), IN `p_lk` DECIMAL(5,2), IN `p_id_jenis_imunisasi` INT, IN `p_dosis_ke` INT, IN `p_nomor_batch` VARCHAR(30))   BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_catat_layanan_posyandu` (IN `p_id_balita` INT, IN `p_id_posyandu` INT, IN `p_id_kader` INT, IN `p_bb` DECIMAL(5,2), IN `p_tb` DECIMAL(5,2), IN `p_lk` DECIMAL(5,2), IN `p_id_jenis_imunisasi` INT, IN `p_dosis_ke` INT, IN `p_nomor_batch` VARCHAR(20))   BEGIN
 DECLARE v_id_pemeriksaan INT;
 DECLARE v_id_imunisasi INT;
-DECLARE v_sisa_stok INT;
 DECLARE EXIT HANDLER FOR SQLEXCEPTION
 BEGIN
 ROLLBACK;
@@ -40,33 +36,22 @@ END;
 
 START TRANSACTION;
 
-SELECT COALESCE(MAX(id_pemeriksaan), 0) + 1 INTO v_id_pemeriksaan FROM pemeriksaan_balita FOR UPDATE;
+SELECT COALESCE(MAX(id_pemeriksaan), 0) + 1 INTO v_id_pemeriksaan FROM pemeriksaan_balita;
 INSERT INTO pemeriksaan_balita (id_pemeriksaan, id_balita, id_posyandu, id_kader, tgl_periksa, bb, tb, lk)
 VALUES (v_id_pemeriksaan, p_id_balita, p_id_posyandu, p_id_kader, CURDATE(), p_bb, p_tb, p_lk);
 
 IF p_id_jenis_imunisasi IS NOT NULL AND p_nomor_batch IS NOT NULL THEN
-SELECT jumlah_sisa INTO v_sisa_stok
-FROM stok_batch
-WHERE nomor_batch = p_nomor_batch
-ORDER BY (id_posyandu = p_id_posyandu) DESC, id_stok_batch ASC
-LIMIT 1
-FOR UPDATE;
-
-IF v_sisa_stok IS NULL OR v_sisa_stok <= 0 THEN
-SIGNAL SQLSTATE '45000'
-SET MESSAGE_TEXT = 'Stok batch vaksin habis!';
-END IF;
-
-SELECT COALESCE(MAX(id_imunisasi), 0) + 1 INTO v_id_imunisasi FROM imunisasi FOR UPDATE;
--- Pengurangan jumlah_sisa pada stok_batch dilakukan otomatis oleh trigger AFTER INSERT `krgi_stok_imunisasi`
+SELECT COALESCE(MAX(id_imunisasi), 0) + 1 INTO v_id_imunisasi FROM imunisasi;
 INSERT INTO imunisasi (id_imunisasi, id_balita, id_jenis_imunisasi, tgl_imunisasi, dosis_ke, nomor_batch)
 VALUES (v_id_imunisasi, p_id_balita, p_id_jenis_imunisasi, CURDATE(), p_dosis_ke, p_nomor_batch);
+
+UPDATE stok_batch SET jumlah_sisa = jumlah_sisa - 1
+WHERE nomor_batch = p_nomor_batch AND id_posyandu = p_id_posyandu AND jumlah_sisa > 0;
 END IF;
 
 COMMIT;
 END$$
 
-DROP PROCEDURE IF EXISTS `sp_cek_status_gizi`$$
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_cek_status_gizi` (IN `p_id_balita` INT)   BEGIN
 DECLARE v_nama VARCHAR(100);
 DECLARE v_usia INT;
@@ -106,7 +91,6 @@ SELECT 'Data pemeriksaan atau referensi usia pada tabel who_lms belum tersedia' 
 END IF;
 END$$
 
-DROP PROCEDURE IF EXISTS `sp_rekap_imunisasi_bulanan`$$
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_rekap_imunisasi_bulanan` (IN `p_bulan` VARCHAR(7), IN `p_id_posyandu` INT)   BEGIN
 SELECT i.tgl_imunisasi, b.nama_balita, w.nama_ibu, ji.nama_vaksin,
 ji.kategori, i.dosis_ke, i.nomor_batch
@@ -122,7 +106,6 @@ END$$
 --
 -- Functions
 --
-DROP FUNCTION IF EXISTS `hitungumur_bulan`$$
 CREATE DEFINER=`root`@`localhost` FUNCTION `hitungumur_bulan` (`p_id_balita` INT) RETURNS INT(11) READS SQL DATA begin
 declare umur int;
 select timestampdiff(month, tgl_lahir, curdate())
@@ -131,7 +114,6 @@ where id_balita = p_id_balita;
 return umur;
 end$$
 
-DROP FUNCTION IF EXISTS `hitung_jumlah_imunisasi`$$
 CREATE DEFINER=`root`@`localhost` FUNCTION `hitung_jumlah_imunisasi` (`p_id_balita` INT) RETURNS INT(11) READS SQL DATA begin
 declare jumlah int;
 select count(*)
@@ -140,7 +122,6 @@ where id_balita = p_id_balita;
 return jumlah;
 end$$
 
-DROP FUNCTION IF EXISTS `total_stok_posyandu`$$
 CREATE DEFINER=`root`@`localhost` FUNCTION `total_stok_posyandu` (`p_id_posyandu` INT) RETURNS INT(11) READS SQL DATA begin
 declare total int;
 select coalesce(sum(jumlah_sisa), 0)
@@ -152,32 +133,11 @@ end$$
 DELIMITER ;
 
 -- --------------------------------------------------------
--- Drop existing views & tables safely before recreation
--- --------------------------------------------------------
-DROP VIEW IF EXISTS `laporan_transaksi_bulanan`;
-DROP VIEW IF EXISTS `view_laporan_transaksi_bulanan`;
-DROP TABLE IF EXISTS `arsip_pemeriksaan_balita`;
-DROP TABLE IF EXISTS `imunisasi`;
-DROP TABLE IF EXISTS `pemeriksaan_balita`;
-DROP TABLE IF EXISTS `penugasan_kader`;
-DROP TABLE IF EXISTS `stok_batch`;
-DROP TABLE IF EXISTS `jadwal`;
-DROP TABLE IF EXISTS `balita`;
-DROP TABLE IF EXISTS `barang`;
-DROP TABLE IF EXISTS `jenis_imunisasi`;
-DROP TABLE IF EXISTS `kader`;
-DROP TABLE IF EXISTS `rekap_harian`;
-DROP TABLE IF EXISTS `warga`;
-DROP TABLE IF EXISTS `who_lms`;
-DROP TABLE IF EXISTS `posyandu`;
-
--- --------------------------------------------------------
 
 --
 -- Table structure for table `arsip_pemeriksaan_balita`
 --
 
-DROP TABLE IF EXISTS `arsip_pemeriksaan_balita`;
 CREATE TABLE `arsip_pemeriksaan_balita` (
   `id_pemeriksaan` int(11) NOT NULL,
   `id_balita` int(11) NOT NULL,
@@ -195,7 +155,6 @@ CREATE TABLE `arsip_pemeriksaan_balita` (
 -- Table structure for table `balita`
 --
 
-DROP TABLE IF EXISTS `balita`;
 CREATE TABLE `balita` (
   `id_balita` int(11) NOT NULL,
   `nik_ibu` varchar(16) NOT NULL,
@@ -225,7 +184,6 @@ INSERT INTO `balita` (`id_balita`, `nik_ibu`, `nama_balita`, `tgl_lahir`, `jk`, 
 --
 -- Triggers `balita`
 --
-DROP TRIGGER IF EXISTS `validasi_berat_lahir`;
 DELIMITER $$
 CREATE TRIGGER `validasi_berat_lahir` BEFORE INSERT ON `balita` FOR EACH ROW BEGIN
 IF NEW.berat_lahir < 1.00 OR NEW.berat_lahir > 6.00 THEN
@@ -242,7 +200,6 @@ DELIMITER ;
 -- Table structure for table `barang`
 --
 
-DROP TABLE IF EXISTS `barang`;
 CREATE TABLE `barang` (
   `id_barang` int(11) NOT NULL,
   `nama_barang` varchar(100) NOT NULL,
@@ -272,7 +229,6 @@ INSERT INTO `barang` (`id_barang`, `nama_barang`, `jenis`, `satuan`) VALUES
 -- Table structure for table `imunisasi`
 --
 
-DROP TABLE IF EXISTS `imunisasi`;
 CREATE TABLE `imunisasi` (
   `id_imunisasi` int(11) NOT NULL,
   `id_balita` int(11) NOT NULL,
@@ -320,7 +276,6 @@ INSERT INTO `imunisasi` (`id_imunisasi`, `id_balita`, `id_jenis_imunisasi`, `tgl
 --
 -- Triggers `imunisasi`
 --
-DROP TRIGGER IF EXISTS `krgi_stok_imunisasi`;
 DELIMITER $$
 CREATE TRIGGER `krgi_stok_imunisasi` AFTER INSERT ON `imunisasi` FOR EACH ROW BEGIN
 UPDATE stok_batch
@@ -336,7 +291,6 @@ DELIMITER ;
 -- Table structure for table `jadwal`
 --
 
-DROP TABLE IF EXISTS `jadwal`;
 CREATE TABLE `jadwal` (
   `id_jadwal` int(11) NOT NULL,
   `id_posyandu` int(11) NOT NULL,
@@ -366,7 +320,6 @@ INSERT INTO `jadwal` (`id_jadwal`, `id_posyandu`, `tgl_jadwal`, `keterangan`) VA
 -- Table structure for table `jenis_imunisasi`
 --
 
-DROP TABLE IF EXISTS `jenis_imunisasi`;
 CREATE TABLE `jenis_imunisasi` (
   `id_jenis_imunisasi` int(11) NOT NULL,
   `nama_vaksin` varchar(50) NOT NULL,
@@ -398,7 +351,6 @@ INSERT INTO `jenis_imunisasi` (`id_jenis_imunisasi`, `nama_vaksin`, `usia_target
 -- Table structure for table `kader`
 --
 
-DROP TABLE IF EXISTS `kader`;
 CREATE TABLE `kader` (
   `id_kader` int(11) NOT NULL,
   `nama_kader` varchar(100) NOT NULL,
@@ -424,7 +376,6 @@ INSERT INTO `kader` (`id_kader`, `nama_kader`, `jabatan_kader`) VALUES
 --
 -- Triggers `kader`
 --
-DROP TRIGGER IF EXISTS `cegah_hapus_kader`;
 DELIMITER $$
 CREATE TRIGGER `cegah_hapus_kader` BEFORE DELETE ON `kader` FOR EACH ROW BEGIN
 DECLARE v_jumlah_penugasan INT;
@@ -442,10 +393,23 @@ DELIMITER ;
 -- --------------------------------------------------------
 
 --
+-- Stand-in structure for view `laporan_transaksi_bulanan`
+-- (See below for the actual view)
+--
+CREATE TABLE `laporan_transaksi_bulanan` (
+`bulan` varchar(7)
+,`nama_posyandu` varchar(50)
+,`jumlah_pemeriksaan` bigint(21)
+,`rata_rata_bb` decimal(6,2)
+,`rata_rata_tb` decimal(6,2)
+);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `pemeriksaan_balita`
 --
 
-DROP TABLE IF EXISTS `pemeriksaan_balita`;
 CREATE TABLE `pemeriksaan_balita` (
   `id_pemeriksaan` int(11) NOT NULL,
   `id_balita` int(11) NOT NULL,
@@ -488,7 +452,6 @@ INSERT INTO `pemeriksaan_balita` (`id_pemeriksaan`, `id_balita`, `id_posyandu`, 
 -- Table structure for table `penugasan_kader`
 --
 
-DROP TABLE IF EXISTS `penugasan_kader`;
 CREATE TABLE `penugasan_kader` (
   `id_penugasan` int(11) NOT NULL,
   `id_jadwal` int(11) NOT NULL,
@@ -534,7 +497,6 @@ INSERT INTO `penugasan_kader` (`id_penugasan`, `id_jadwal`, `id_kader`, `peran_k
 -- Table structure for table `posyandu`
 --
 
-DROP TABLE IF EXISTS `posyandu`;
 CREATE TABLE `posyandu` (
   `id_posyandu` int(11) NOT NULL,
   `nama_posyandu` varchar(50) NOT NULL,
@@ -565,7 +527,6 @@ INSERT INTO `posyandu` (`id_posyandu`, `nama_posyandu`, `kelurahan`, `rw`, `rt`)
 -- Table structure for table `rekap_harian`
 --
 
-DROP TABLE IF EXISTS `rekap_harian`;
 CREATE TABLE `rekap_harian` (
   `tanggal` date NOT NULL,
   `total_pemeriksaan` int(11) DEFAULT NULL,
@@ -585,7 +546,6 @@ INSERT INTO `rekap_harian` (`tanggal`, `total_pemeriksaan`, `total_imunisasi`) V
 -- Table structure for table `stok_batch`
 --
 
-DROP TABLE IF EXISTS `stok_batch`;
 CREATE TABLE `stok_batch` (
   `id_stok_batch` int(11) NOT NULL,
   `id_barang` int(11) NOT NULL,
@@ -623,10 +583,23 @@ INSERT INTO `stok_batch` (`id_stok_batch`, `id_barang`, `id_posyandu`, `nomor_ba
 -- --------------------------------------------------------
 
 --
+-- Stand-in structure for view `view_laporan_transaksi_bulanan`
+-- (See below for the actual view)
+--
+CREATE TABLE `view_laporan_transaksi_bulanan` (
+`bulan` varchar(7)
+,`nama_posyandu` varchar(50)
+,`jumlah_pemeriksaan` bigint(21)
+,`rata_rata_bb` decimal(6,2)
+,`rata_rata_tb` decimal(6,2)
+);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `warga`
 --
 
-DROP TABLE IF EXISTS `warga`;
 CREATE TABLE `warga` (
   `nik_ibu` varchar(16) NOT NULL,
   `nama_ibu` varchar(100) NOT NULL,
@@ -657,7 +630,6 @@ INSERT INTO `warga` (`nik_ibu`, `nama_ibu`, `no_hp`, `alamat`, `id_posyandu`) VA
 -- Table structure for table `who_lms`
 --
 
-DROP TABLE IF EXISTS `who_lms`;
 CREATE TABLE `who_lms` (
   `id_who` int(11) NOT NULL,
   `parameter` varchar(10) NOT NULL,
@@ -693,7 +665,6 @@ INSERT INTO `who_lms` (`id_who`, `parameter`, `usia_bulan`, `jenis_kelamin`, `me
 -- Structure for view `laporan_transaksi_bulanan`
 --
 DROP TABLE IF EXISTS `laporan_transaksi_bulanan`;
-DROP VIEW IF EXISTS `laporan_transaksi_bulanan`;
 
 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `laporan_transaksi_bulanan`  AS SELECT date_format(`pb`.`tgl_periksa`,'%Y-%m') AS `bulan`, `po`.`nama_posyandu` AS `nama_posyandu`, count(0) AS `jumlah_pemeriksaan`, round(avg(`pb`.`bb`),2) AS `rata_rata_bb`, round(avg(`pb`.`tb`),2) AS `rata_rata_tb` FROM (`pemeriksaan_balita` `pb` join `posyandu` `po` on(`pb`.`id_posyandu` = `po`.`id_posyandu`)) GROUP BY date_format(`pb`.`tgl_periksa`,'%Y-%m'), `po`.`nama_posyandu` ;
 
@@ -703,7 +674,6 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 -- Structure for view `view_laporan_transaksi_bulanan`
 --
 DROP TABLE IF EXISTS `view_laporan_transaksi_bulanan`;
-DROP VIEW IF EXISTS `view_laporan_transaksi_bulanan`;
 
 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `view_laporan_transaksi_bulanan`  AS SELECT date_format(`pb`.`tgl_periksa`,'%Y-%m') AS `bulan`, `po`.`nama_posyandu` AS `nama_posyandu`, count(0) AS `jumlah_pemeriksaan`, round(avg(`pb`.`bb`),2) AS `rata_rata_bb`, round(avg(`pb`.`tb`),2) AS `rata_rata_tb` FROM (`pemeriksaan_balita` `pb` join `posyandu` `po` on(`pb`.`id_posyandu` = `po`.`id_posyandu`)) GROUP BY date_format(`pb`.`tgl_periksa`,'%Y-%m'), `po`.`nama_posyandu` ;
 
@@ -860,7 +830,6 @@ DELIMITER $$
 --
 -- Events
 --
-DROP EVENT IF EXISTS `rekap_harian`$$
 CREATE DEFINER=`root`@`localhost` EVENT `rekap_harian` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-23 23:59:00' ON COMPLETION NOT PRESERVE ENABLE DO insert into rekap_harian (tanggal, total_pemeriksaan, total_imunisasi)
 select curdate(),
 (select count(*) from pemeriksaan_balita WHERE tgl_periksa = CURDATE()),
@@ -869,7 +838,6 @@ on duplicate key update
 total_pemeriksaan = values(total_pemeriksaan),
 total_imunisasi = values(total_imunisasi)$$
 
-DROP EVENT IF EXISTS `arsip_dataold`$$
 CREATE DEFINER=`root`@`localhost` EVENT `arsip_dataold` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-23 23:59:00' ON COMPLETION NOT PRESERVE ENABLE DO begin
 insert into arsip_pemeriksaan_balita
 select * from pemeriksaan_balita
@@ -879,8 +847,6 @@ where tgl_periksa < curdate() - interval 30 day;
 end$$
 
 DELIMITER ;
-
-SET FOREIGN_KEY_CHECKS = 1;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
