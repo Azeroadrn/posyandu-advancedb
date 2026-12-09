@@ -459,7 +459,6 @@ function fetchRekapHarianLog(PDO $pdo): array
     $sql = '
         SELECT tanggal, total_pemeriksaan, total_imunisasi
         FROM rekap_harian
-        WHERE tanggal = CURDATE()
         ORDER BY tanggal DESC
     ';
     return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
