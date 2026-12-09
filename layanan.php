@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Modul Transaksi Pelayanan Posyandu Atomik.
- * - Menampilkan tabel pemantauan stok_batch (JOIN barang dan posyandu) di bagian atas.
+ * - Menampilkan tabel pemantauan stok_batch (JOIN barang dan posyandu) setelah form.
  * - Menyediakan form input kunjungan pelayanan + opsional imunisasi.
  * - Mode 1: transaksi atomik di PHP (beginTransaction -> commit / rollBack), status gizi dari sp_cek_status_gizi.
  * - Mode 2: memanggil Stored Procedure sp_catat_layanan_posyandu.
@@ -118,10 +118,10 @@ $csrfToken = getCsrfToken();
 </head>
 <body>
 <?= $navHtml ?>
-    <h1>Transaksi Pelayanan Posyandu (Atomik)</h1>
+    <h1>Catat Kunjungan Balita</h1>
 
 <?php if ($transactionResult !== null): ?>
-    <h2>Hasil Transaksi Pelayanan (COMMIT Berhasil)</h2>
+    <h2>Kunjungan berhasil disimpan</h2>
     <ul>
         <li>ID Pemeriksaan: <strong><?= escapeHtml((string) $transactionResult['id_pemeriksaan']) ?></strong></li>
         <li>Nama Balita: <strong><?= escapeHtml((string) $transactionResult['nama_balita']) ?></strong> (Umur: <?= escapeHtml((string) $transactionResult['umur_bulan']) ?> bulan)</li>
@@ -151,7 +151,7 @@ $csrfToken = getCsrfToken();
 <?php endif; ?>
 
 <?php if ($errors !== []): ?>
-    <h2>Pesan Error Transaksi</h2>
+    <h2>Kunjungan belum bisa disimpan</h2>
     <ul class="err">
 <?php foreach ($errors as $err): ?>
         <li><strong><?= escapeHtml($err) ?></strong></li>
@@ -160,43 +160,7 @@ $csrfToken = getCsrfToken();
     <hr>
 <?php endif; ?>
 
-    <h2>Pemantauan Stok Batch Barang &amp; Vaksin</h2>
-    <table border="1">
-        <thead>
-            <tr>
-                <th>ID Batch</th>
-                <th>Nomor Batch</th>
-                <th>Nama Barang</th>
-                <th>Jenis</th>
-                <th>Posyandu</th>
-                <th>Tanggal Kedaluwarsa</th>
-                <th>Jumlah Sisa</th>
-            </tr>
-        </thead>
-        <tbody>
-<?php if ($stokBatches === []): ?>
-            <tr>
-                <td colspan="7">Belum ada data stok batch.</td>
-            </tr>
-<?php else: ?>
-<?php foreach ($stokBatches as $sb): ?>
-            <tr>
-                <td><?= escapeHtml((string) ($sb['id_stok_batch'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['nomor_batch'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['nama_barang'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['jenis'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['nama_posyandu'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['tgl_kedaluwarsa'] ?? '')) ?></td>
-                <td><?= escapeHtml((string) ($sb['jumlah_sisa'] ?? '0')) ?> <?= escapeHtml((string) ($sb['satuan'] ?? '')) ?></td>
-            </tr>
-<?php endforeach; ?>
-<?php endif; ?>
-        </tbody>
-    </table>
-
-    <hr>
-
-    <h2>Form Input Kunjungan Pelayanan</h2>
+    <h2>Data Pemeriksaan</h2>
     <form method="post" action="layanan.php">
         <input type="hidden" name="csrf_token" value="<?= escapeHtml($csrfToken) ?>">
 
@@ -213,20 +177,7 @@ $csrfToken = getCsrfToken();
     $labelB = sprintf('%s - %s (%s, Lahir: %s)', $idB, (string) $b['nama_balita'], (string) $b['jk'], (string) $b['tgl_lahir']);
 ?>
                     <option value="<?= escapeHtml($idB) ?>"<?= $selB ?>><?= escapeHtml($labelB) ?></option>
-<?php endforeach; ?>
-                </select>
-            </p>
-            <p>
-                <label for="id_posyandu">Pilih Posyandu:</label><br>
-                <select name="id_posyandu" id="id_posyandu" required>
-                    <option value="">-- Pilih Posyandu --</option>
-<?php foreach ($options['posyandu'] as $p): ?>
-<?php
-    $idP = (string) $p['id_posyandu'];
-    $selP = ($oldInput['id_posyandu'] === $idP) ? ' selected' : '';
-?>
-                    <option value="<?= escapeHtml($idP) ?>"<?= $selP ?>><?= escapeHtml($idP . ' - ' . (string) $p['nama_posyandu']) ?></option>
-<?php endforeach; ?>
+    <?php endforeach; ?>
                 </select>
             </p>
             <p>
@@ -307,5 +258,39 @@ $csrfToken = getCsrfToken();
             <button type="submit" name="mode" value="procedure">Simpan via Stored Procedure</button>
         </p>
     </form>
+
+    <h2>Stok Barang dan Vaksin</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>ID Batch</th>
+                <th>Nomor Batch</th>
+                <th>Nama Barang</th>
+                <th>Jenis</th>
+                <th>Posyandu</th>
+                <th>Tanggal Kedaluwarsa</th>
+                <th>Jumlah Sisa</th>
+            </tr>
+        </thead>
+        <tbody>
+<?php if ($stokBatches === []): ?>
+            <tr>
+                <td colspan="7">Belum ada data stok batch.</td>
+            </tr>
+<?php else: ?>
+<?php foreach ($stokBatches as $sb): ?>
+            <tr>
+                <td><?= escapeHtml((string) ($sb['id_stok_batch'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['nomor_batch'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['nama_barang'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['jenis'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['nama_posyandu'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['tgl_kedaluwarsa'] ?? '')) ?></td>
+                <td><?= escapeHtml((string) ($sb['jumlah_sisa'] ?? '0')) ?> <?= escapeHtml((string) ($sb['satuan'] ?? '')) ?></td>
+            </tr>
+<?php endforeach; ?>
+<?php endif; ?>
+        </tbody>
+    </table>
 </body>
 </html>

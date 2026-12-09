@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isAuthenticatedSession()) {
 }
 
 $credentials = require __DIR__ . '/config/credentials.php';
-$roleMap = is_array($credentials['roles'] ?? null) ? $credentials['roles'] : [];
+$roleMap = $credentials['login_roles'] ?? $credentials['roles'] ?? [];
 $errorMessage = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

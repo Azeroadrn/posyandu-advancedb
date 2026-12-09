@@ -87,7 +87,7 @@ $csrfToken = getCsrfToken();
 </head>
 <body>
 <?= $navHtml ?>
-    <h1>Data Master Kader</h1>
+    <h1>Data Kader</h1>
 
 <?php if ($successMessage !== ''): ?>
     <p><strong>Sukses:</strong> <?= escapeHtml($successMessage) ?></p>

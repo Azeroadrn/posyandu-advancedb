@@ -1,25 +1,30 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* =========================================================
-   1. WARNA & PENGATURAN UTAMA  (ubah warna cukup di sini)
-   ========================================================= */
+/*  warna utama */
 :root{
-  --teal:#0d9488; --teal-d:#0f766e; --teal-l:#2dd4bf; --green:#10b981;
-  --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --soft:#e6f4f1; --bg:#f3f7f6;
+  --teal:#176451; 
+  --teal-d:#114c3e; 
+  --teal-l:#2dd4bf; 
+  --green:#10b981;
+  --ink:#1e293b; 
+  --muted:#64748b; 
+  --line:#e2e8f0; 
+  --soft:#e6f4f1; 
+  --bg: #f5f7f6;
+  --radius: 10px;
+  --shadow: none;
+  --shadow-hover: none;
+
 
   /* footer (bar paling bawah) */
-  --footer-bg:#0f3d3a; --footer-teks:#cfe9e5; --footer-garis:#2dd4bf;
+  --footer-bg:#0f3d3a; 
+  --footer-teks:#cfe9e5; 
+  --footer-garis:#2dd4bf;
 
   --wrap:1200px;   /* lebar maksimal header & konten */
-  --radius:16px;
-  --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.06);
-  --shadow-hover:0 2px 4px rgba(15,23,42,.05),0 14px 30px rgba(13,148,136,.15);
   --gutter:max(16px,calc((100% - var(--wrap)) / 2));
 }
 
-/* =========================================================
-   2. DASAR  (body = kolom penuh layar, supaya footer menempel di bawah)
-   ========================================================= */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{
@@ -42,9 +47,7 @@ body > *{flex-shrink:0}
 body > :not(header){margin-left:var(--gutter);margin-right:var(--gutter)}
 .ic{flex:none;vertical-align:middle}
 
-/* =========================================================
-   3. FOOTER (bar paling bawah, selalu menempel di dasar layar)
-   ========================================================= */
+/*  footer */
 body::before{content:"";order:98;margin-top:auto;height:48px;flex:none}   /* pendorong + jarak minimum */
 body::after{
   content:"SI-POSYANDU — Kelurahan Sukamaju (Sistem Basis Data Terpadu)   •   Tugas Akhir Basis Data Lanjut • S1 Sains Data UPNVJ";
@@ -52,9 +55,7 @@ body::after{
   background:var(--footer-bg);color:var(--footer-teks);border-top:3px solid var(--footer-garis);
 }
 
-/* =========================================================
-   4. HEADER & MENU
-   ========================================================= */
+/*  header & menu */
 .topbar{
   position:sticky;top:0;z-index:30;
   background:rgba(255,255,255,.82);
@@ -87,9 +88,7 @@ body::after{
   padding:6px 13px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:500;transition:background .15s,box-shadow .15s}
 .btn-keluar:hover{background:#fef2f2;box-shadow:0 2px 8px rgba(239,68,68,.15)}
 
-/* =========================================================
-   5. JUDUL
-   ========================================================= */
+/*  judul */
 h1{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:30px;margin-bottom:16px}
 h2{font-size:16px;font-weight:700;margin-top:30px;margin-bottom:10px;display:flex;align-items:center;gap:9px}
 h2::before{content:"";width:4px;height:18px;border-radius:3px;background:linear-gradient(var(--teal-l),var(--teal))}
@@ -102,9 +101,7 @@ body > p{margin-top:8px;margin-bottom:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;
   padding:7px 13px;font-size:12px;color:var(--muted);box-shadow:var(--shadow)}
 
-/* =========================================================
-   6. KARTU
-   ========================================================= */
+/*  kartu */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-bottom:20px}
 .stat{
   background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
@@ -131,9 +128,7 @@ body > p{margin-top:8px;margin-bottom:8px}
 .badge{display:inline-block;min-width:26px;text-align:center;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--teal-d);font-weight:700;font-size:12px}
 .num{text-align:right}
 
-/* =========================================================
-   7. TABEL
-   ========================================================= */
+/*  tabel */
 table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;border:0}
 body > table{
   width:calc(100% - 2 * var(--gutter));border-collapse:separate;border-spacing:0;
@@ -147,9 +142,7 @@ tbody tr:nth-child(even) td{background:#fbfdfc}
 tbody tr:hover td{background:#effaf7}
 tbody tr:last-child td{border-bottom:0}
 
-/* =========================================================
-   8. FORM & TOMBOL
-   ========================================================= */
+/* form & tombol */
 body > form{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-top:8px;margin-bottom:8px}
 form p{margin:0 0 14px}
 form p:last-child{margin-bottom:0}
@@ -172,9 +165,7 @@ td form{background:none;border:0;box-shadow:none;padding:0;margin:0}
 td button{background:linear-gradient(135deg,#f87171,#ef4444);box-shadow:0 2px 6px rgba(239,68,68,.25);padding:6px 13px;font-size:13px}
 td button:hover{box-shadow:0 8px 16px rgba(239,68,68,.3)}
 
-/* =========================================================
-   9. PESAN, DAFTAR, KODE
-   ========================================================= */
+/* pesan, daftar, kode */
 .ok,.err{padding:12px 16px;border-radius:11px;font-size:14px;border-left-width:4px;border-left-style:solid}
 .ok{background:#ecfdf3;color:#166534;border:1px solid #bbf7d0;border-left-color:#22c55e}
 .err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-left-color:#ef4444}
@@ -184,9 +175,7 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:12px;overfl
   border:1px solid #1e293b;font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
 body > pre{margin-top:6px;margin-bottom:8px}
 
-/* =========================================================
-   10. HALAMAN LOGIN
-   ========================================================= */
+/* login page */
 body.halaman-login{
   background:
     radial-gradient(620px 420px at 14% 18%,rgba(45,212,191,.38),transparent 65%),
@@ -216,9 +205,7 @@ body.halaman-login > .login-wrap{flex:1;display:grid;place-items:center;width:10
 .role-item svg{color:var(--teal);margin-top:2px;flex:none}
 .role-item strong{color:var(--ink)}
 
-/* =========================================================
-   11. ANIMASI & RESPONSIF
-   ========================================================= */
+/* animasi responsif */
 @keyframes naik{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .login-card,.stat,.card{animation:naik .5s ease both}
 .stat:nth-child(2){animation-delay:.07s}
@@ -233,6 +220,44 @@ body.halaman-login > .login-wrap{flex:1;display:grid;place-items:center;width:10
   h1{font-size:23px}
   th,td{padding:10px 12px}
 }
-@media (prefers-reduced-motion:reduce){
-  *{animation:none !important;transition:none !important}
+
+body, body.halaman-login { background: var(--bg); }
+
+.menu a:hover, .stat:hover { transform: none; }
+.login-card, .stat, .card { animation: none; box-shadow: none; }
+.brand-logo, .login-logo {
+  background: var(--teal);
+  box-shadow: none;
 }
+.stat .stat-ic,
+.stat:nth-child(2) .stat-ic,
+.stat:nth-child(3) .stat-ic {
+  background: #e5f2ec;
+  color: var(--teal-d);
+}
+.tombol-utama {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tombol-utama:hover { background: var(--teal-d); color: #fff; }
+.detail-teknis {
+  margin-top: 20px;
+  margin-bottom: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.detail-teknis > summary { cursor: pointer; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
