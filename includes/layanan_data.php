@@ -52,15 +52,17 @@ function fetchFormMasterOptions(PDO $pdo): array
 
     $batchVaksin = $pdo->query("
         SELECT sb.id_stok_batch,
-               sb.nomor_batch,
-               b.nama_barang,
-               p.nama_posyandu,
-               sb.jumlah_sisa
+                sb.id_posyandu,
+                sb.nomor_batch,
+                b.nama_barang,
+                p.nama_posyandu,
+                sb.jumlah_sisa
         FROM stok_batch sb
         JOIN barang b ON sb.id_barang = b.id_barang
         JOIN posyandu p ON sb.id_posyandu = p.id_posyandu
         WHERE b.jenis = 'vaksin'
-        ORDER BY sb.id_stok_batch ASC
+          AND sb.jumlah_sisa > 0
+        ORDER BY sb.id_posyandu ASC, sb.id_stok_batch ASC
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     return [
@@ -326,7 +328,8 @@ function processAtomicServiceVisit(PDO $pdo, array $data): array
                 SELECT id_stok_batch, nomor_batch, jumlah_sisa
                 FROM stok_batch
                 WHERE nomor_batch = :nomor_batch
-                ORDER BY (id_posyandu = :id_posyandu) DESC, id_stok_batch ASC
+                    AND id_posyandu = :id_posyandu
+                ORDER BY id_stok_batch ASC
                 LIMIT 1
                 FOR UPDATE
             ');
@@ -335,7 +338,10 @@ function processAtomicServiceVisit(PDO $pdo, array $data): array
             $stmtBatch->execute();
 
             $batchRow = $stmtBatch->fetch(PDO::FETCH_ASSOC);
-            if ($batchRow === false || (int) $batchRow['jumlah_sisa'] <= 0) {
+            if ($batchRow === false) {
+                throw new RuntimeException('Batch vaksin tidak terdaftar pada Posyandu yang dipilih.');
+            }
+            if ((int) $batchRow['jumlah_sisa'] <= 0) {
                 throw new RuntimeException('Stok batch vaksin habis!');
             }
 
@@ -453,6 +459,7 @@ function fetchRekapHarianLog(PDO $pdo): array
     $sql = '
         SELECT tanggal, total_pemeriksaan, total_imunisasi
         FROM rekap_harian
+        WHERE tanggal = CURDATE()
         ORDER BY tanggal DESC
     ';
     return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);

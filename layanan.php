@@ -181,6 +181,19 @@ $csrfToken = getCsrfToken();
                 </select>
             </p>
             <p>
+                <label for="id_posyandu">Pilih Posyandu:</label><br>
+                <select name="id_posyandu" id="id_posyandu" required>
+                    <option value="">-- Pilih Posyandu --</option>
+                    <?php foreach ($options['posyandu'] as $p): ?>
+                        <?php $idPosyandu = (string) $p['id_posyandu']; ?>
+                        <option value="<?= escapeHtml($idPosyandu) ?>"
+                            <?= $oldInput['id_posyandu'] === $idPosyandu ? 'selected' : '' ?>>
+                            <?= escapeHtml($p['nama_posyandu']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </p>
+            <p>
                 <label for="id_kader">Pilih Kader Pemeriksa:</label><br>
                 <select name="id_kader" id="id_kader" required>
                     <option value="">-- Pilih Kader --</option>
@@ -234,10 +247,11 @@ $csrfToken = getCsrfToken();
             <p>
                 <label for="nomor_batch">Nomor Batch Vaksin:</label><br>
                 <select name="nomor_batch" id="nomor_batch">
-                    <option value="">-- Tanpa Batch Vaksin --</option>
+                    <option value="" data-id-posyandu="">-- Tanpa Batch Vaksin --</option>
 <?php foreach ($options['batch_vaksin'] as $bv): ?>
 <?php
     $kodeBatch = (string) $bv['nomor_batch'];
+    $idPosBatch = (string) ($bv['id_posyandu'] ?? '');
     $selBatch = ($oldInput['nomor_batch'] === $kodeBatch) ? ' selected' : '';
     $labelBatch = sprintf(
         '%s - %s (%s, Sisa: %s)',
@@ -247,7 +261,7 @@ $csrfToken = getCsrfToken();
         (string) $bv['jumlah_sisa']
     );
 ?>
-                    <option value="<?= escapeHtml($kodeBatch) ?>"<?= $selBatch ?>><?= escapeHtml($labelBatch) ?></option>
+                    <option value="<?= escapeHtml($kodeBatch) ?>" data-id-posyandu="<?= escapeHtml($idPosBatch) ?>"<?= $selBatch ?>><?= escapeHtml($labelBatch) ?></option>
 <?php endforeach; ?>
                 </select>
             </p>
@@ -292,5 +306,42 @@ $csrfToken = getCsrfToken();
 <?php endif; ?>
         </tbody>
     </table>
+
+<script>
+(function () {
+    const posyanduSelect = document.getElementById('id_posyandu');
+    const batchSelect = document.getElementById('nomor_batch');
+    if (!posyanduSelect || !batchSelect) return;
+
+    function syncBatchOptions() {
+        const selectedPos = posyanduSelect.value;
+        let currentSelectionValid = false;
+
+        Array.from(batchSelect.options).forEach((opt) => {
+            if (opt.value === '') {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+
+            const optPos = opt.dataset.idPosyandu || '';
+            const matches = selectedPos !== '' && optPos === selectedPos;
+            opt.hidden = !matches;
+            opt.disabled = !matches;
+
+            if (matches && opt.value === batchSelect.value) {
+                currentSelectionValid = true;
+            }
+        });
+
+        if (!currentSelectionValid) {
+            batchSelect.value = '';
+        }
+    }
+
+    posyanduSelect.addEventListener('change', syncBatchOptions);
+    syncBatchOptions();
+})();
+</script>
 </body>
 </html>
